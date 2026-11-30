@@ -1,0 +1,16 @@
+run_name: p5-head-heridal
+seed: 0
+model: IDEA-Research/grounding-dino-tiny
+adapter: runs/p5_head/export/best/head.pt
+data_root: data/processed/heridal
+manifests: data/manifests/heridal
+split: tiles300
+subset: null
+prompts:
+- person.
+scales:
+- 1.0
+cache_threshold: 0.05
+text_threshold: 0.05
+sweep_thresholds:
+- 0.3

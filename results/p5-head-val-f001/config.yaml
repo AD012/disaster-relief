@@ -1,0 +1,16 @@
+run_name: p5-head-val-f001
+seed: 0
+model: IDEA-Research/grounding-dino-tiny
+adapter: runs/p5_head/export/best/head.pt
+data_root: data/raw/sard-roboflow-tiles
+manifests: data/manifests/sard
+split: val
+subset: null
+prompts:
+- person.
+scales:
+- 1.0
+cache_threshold: 0.01
+text_threshold: 0.05
+sweep_thresholds:
+- 0.3

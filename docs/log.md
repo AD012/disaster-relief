@@ -208,3 +208,55 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
   - Commit `8935cdd` is titled "bs2 x accum4", but the configs still say batch 4 and accum 1, and `train.sbatch` passes no `--set`.
   - The `--gres` comments still say "fall back to 3090", but the line itself already requests the 3090.
   - Phase 2–4 scripts (`baseline.py`, `pipeline.py`, `show_examples.py`, `floor_misses.py`) resolve `data_root` against the working directory, not `DR_ROOT`. Training is not affected.
+
+## 2026-11-29: Phase 5 post-training evaluation, head-only (plan section F)
+
+- **Run checked (`runs/p5_head`, Slurm job 4223638):**
+  - Training commit `394ac17` (clean), config hash `2979a89b5a58`, which matches the export's `meta.json`.
+  - CUDA bf16, batch 2 × accum 4.
+  - Early stop after epoch 29 (patience 5, min_delta 0.002). Best epoch 24: val AP50 0.9036 in the internal eval.
+  - `head.pt` (sha256 `29e05ca6…`) loads through the detector hook: 8 tensors loaded, 0 unexpected keys. All tied box-head copies take the new weights.
+  - LoRA was not run (out of time).
+- **New code (untracked when run):**
+  - `src/p5_detect.py`: the frozen `baseline.detect` path through `Detector(adapter=…)`; same cache format as `baseline.py`.
+  - `src/p5_eval.py`: imports the scorers from `evaluate`, `analyze`, `conformal` and `conformal_nms` unchanged.
+  - Configs: `configs/p5_head_{val_f001,calib_f001,test_f001,heridal,visdrone}.yaml`.
+  - Each `run.json` shows commit `394ac17` with dirty=false, because untracked files don't count. It also records the SHA-256 of `p5_detect.py`, `detector.py`, `baseline.py` and the config, so the commit that adds them can be matched.
+- **Checks on the new scoring code:** it reproduces every published zero-shot number from the Phase 2–3 caches:
+  - AP50: val 0.8567, test 0.753, HERIDAL 0.8716, VisDrone 0.5418.
+  - crc-frame λ: 0.449 / 0.351 / 0.250 / 0.139.
+  - Test error breakdown: 84 / 24 / 60 false, 182 missed.
+- **Floors:**
+  - Val, calib and test caches use a 0.01 floor.
+  - AP is reported on the cache filtered to ≥ 0.05, as every zero-shot AP was.
+  - HERIDAL and VisDrone use a 0.05 floor, as the zero-shot runs did.
+- **Gate (val AP50 > zero-shot 0.857): PASSED**, with 0.902 [0.851, 0.938]. Caveat: val also chose the best epoch, so this number is optimistic.
+- **Recalibration (crc-frame on calib; λ not reused):**
+  - At the 0.90 target, λ is 0.343 without NMS and 0.341 with NMS 0.3 (zero-shot: 0.250 for both). The box margin is 0.278.
+  - Val frame recall: 0.878 without NMS (0.879 with NMS). False boxes per tile: 0.051 without NMS (0.024 with NMS).
+- **Forgetting check:**
+  - HERIDAL AP50: 0.872 → 0.879.
+  - **VisDrone AP50: 0.542 → 0.457** (AP50:95 0.237 → 0.185). This is forgetting on the urban, off-domain set.
+- **Test used once:**
+  - Inference run `results/p5-head-test-f001` on commit `394ac17`, plus the untracked eval files above. It was scored once by `p5_eval.py --stage test` after every setting was frozen (see `frozen` in `results/metrics/p5_head_summary.json`).
+  - `p5_eval.py` refuses to score test a second time. Nothing was tuned on test.
+- **Test results:**
+  - AP50 0.817 [0.763, 0.877], against 0.753 zero-shot.
+  - At the 0.90 target, frame recall is 0.828 without NMS and 0.827 with NMS (zero-shot: 0.861 / 0.856). False boxes per tile: 0.084 without NMS and 0.050 with NMS (zero-shot: 0.456 / 0.219).
+  - Block 481–520: 0.688 (zero-shot 0.703).
+- **Results:** tables are in `docs/results-phase5.md`.
+
+## 2026-11-29: Phase 5 recall-vs-false-boxes figure and target table (descriptive reuse of test)
+
+- **Descriptive reuse of already-scored test detections.** `src/p5_figure.py` reads only the saved caches and the frozen record in `results/metrics/p5_head_summary.json`:
+  - Saved caches: `results/p5-head-{val,test}-f001`, `results/baseline-val-full-f001` and `results/baseline-test`.
+  - It runs no new inference, and no threshold or setting is chosen from test.
+  - Each target's λ is the crc-frame threshold calibrated on calib (no NMS) and frozen before test was scored.
+- **Outputs:**
+  - `results/figures/p5-recall-vs-fp.png`, in the style of Figure 5 (`conformal-recall-vs-fp.png`). The curves use one λ grid from 0.05 to 0.70, so that zero-shot test, which has a 0.05 floor, is comparable.
+  - `results/metrics/p5_head_curves.json`.
+  - A target-vs-achieved table in `docs/results-phase5.md`, in the style of Table 7.
+- **Reading:** at matched recall, head-only gives far fewer false boxes on both val and test. But the calib-calibrated λ under-covers on test at every target:
+  - Head-only gaps: −0.113, −0.127, −0.072 and −0.024.
+  - Zero-shot gaps: −0.107, −0.063, −0.039 and −0.029.
+  - Block 481–520 is the worst test block at every target.

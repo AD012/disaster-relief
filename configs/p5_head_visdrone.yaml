@@ -1,0 +1,18 @@
+# Phase 5 head-only fine-tuned model, frozen harness: forgetting check; floor 0.05 as the zero-shot run.
+# src/p5_detect.py caches raw detections (same format as baseline.py); scoring is offline (src/p5_eval.py).
+run_name: p5-head-visdrone
+seed: 0
+
+model: IDEA-Research/grounding-dino-tiny
+adapter: runs/p5_head/export/best/head.pt   # under $DR_ROOT; best val epoch (24) of runs/p5_head
+data_root: data/processed/visdrone
+manifests: data/manifests/visdrone
+split: tiles300
+subset: null
+
+prompts: ["person."]
+scales: [1.0]
+
+cache_threshold: 0.05   # score floor of the cache; frozen detector settings unchanged
+text_threshold: 0.05
+sweep_thresholds: [0.3]    # frozen operating threshold; nothing is selected on these runs
