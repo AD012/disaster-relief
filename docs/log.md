@@ -260,3 +260,13 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
   - Head-only gaps: −0.113, −0.127, −0.072 and −0.024.
   - Zero-shot gaps: −0.107, −0.063, −0.039 and −0.029.
   - Block 481–520 is the worst test block at every target.
+
+## 2026-11-29: Phase 5 provenance verified at `e11a9e7`
+
+- **Check:** every SHA-256 recorded in `results/p5-head-{val-f001,calib-f001,test-f001,heridal,visdrone}/run.json` was compared with the committed file at `e11a9e7` (`git show HEAD:<path>`) and with the working tree. All match.
+  - Code: `src/p5_detect.py`, `src/detector.py`, `src/baseline.py`.
+  - Each run's `configs/p5_head_*.yaml`.
+- **Provenance is closed at `e11a9e7`:** the caches were produced by exactly the code and configs committed there, although each `run.json` shows commit `394ac17` with dirty=false.
+- **Adapter:** `runs/p5_head/export/best/head.pt` is gitignored. Its recorded hash (`29e05ca6…`) matches the file on disk.
+- **Scorers:** `src/p5_eval.py` and `src/p5_figure.py` only score the caches and were not hashed in `run.json`. They are committed at `e11a9e7`, so the metrics can be regenerated from there.
+- **Not an eval run:** `results/p5-head-dryrun/run.json` holds only a training `config_hash`, a hash of the config contents rather than of a file.
