@@ -1,23 +1,38 @@
 # Disaster Relief: Person Detection in Drone Imagery
 
-Detecting people in aerial search-and-rescue footage with an open-vocabulary detector ([Grounding DINO](https://huggingface.co/IDEA-Research/grounding-dino-tiny)), with honest evaluation and, later, fine-tuning and calibrated recall guarantees.
+Detecting people in aerial search-and-rescue footage with an open-vocabulary detector ([Grounding DINO](https://huggingface.co/IDEA-Research/grounding-dino-tiny)), with leak-free evaluation, conformal recall guarantees, a proof-of-concept streaming pipeline and head-only fine-tuning on a Slurm cluster.
 
 The main dataset is SARD (Search and Rescue Image Dataset for Person Detection). HERIDAL and VisDrone are used as out-of-domain checks.
 
 ![Zero-shot detections on held-out SARD test tiles](results/figures/baseline-test_all_tp.jpg)
 
-*Zero-shot detections on SARD test tiles (prompt `"person."`, threshold 0.3). These are hand-picked successes; see [Results](#results-so-far) for the averages and `results/figures/` for failure cases.*
+*Zero-shot detections on SARD test tiles (prompt `"person."`, threshold 0.3). These are hand-picked successes; see [Results](#results) for the averages and `results/figures/` for failure cases.*
 
 ## Project status
 
-| Phase | Goal | Status |
+All phases are complete. LoRA + head fine-tuning was implemented and dry-run tested but **not run** (out of time); head-only is the fine-tuned result.
+
+| Phase | Goal | Status | Tag | Branch |
+|---|---|---|---|---|
+| 0 | Environment and smoke test | Done | | |
+| 1 | Data: COCO manifests and leak-free splits | Done | `phase1-splits` | `phase1-data` |
+| 2 | Zero-shot baseline, evaluation tooling, out-of-domain check | Done | `phase2-complete` | `phase2-baseline`, `phase2-extras` |
+| 3 | Conformal recall control (crc-frame, worst-block, NMS variant) | Done | `phase3-complete` | `phase3-conformal` |
+| 4 | Proof-of-concept streaming pipeline (replay of test blocks) | Done | `phase4-poc` | `phase4-poc` |
+| 5 | Head-only fine-tuning on the cluster, re-calibration, test once | Done (LoRA + head: not run) | `phase5-complete` | `phase5-hpc` |
+
+### Tags
+
+All tags are on `origin`. `main` points to the same commit as `phase5-complete`.
+
+| Tag | Commit | Notes |
 |---|---|---|
-| 0 | Environment and smoke test | Done |
-| 1 | Data: COCO manifests and leak-free splits | Done (tag `phase1-splits`) |
-| 2 | Zero-shot baseline, evaluation tooling, out-of-domain check | Done (tag `phase2-complete`) |
-| 3 | Fine-tuning (head-only, then LoRA + head) on Colab | Next |
-| 4 | Further fine-tuning variants and forgetting check | Planned |
-| 5 | Conformal calibration for target recall | Planned (preliminary check done) |
+| `phase1-splits` | `0d5f870` | Leak-free block splits |
+| `phase2-done` | `914f2ff` | Older, extra tag: the frozen zero-shot **test** run (AP50 0.753). It stops before the calib run, HERIDAL/VisDrone checks and failure figures. |
+| `phase2-complete` | `39565db` | End of Phase 2: everything above plus calib, HERIDAL/VisDrone and the 0.05-floor caches. Use this one for Phase 2. |
+| `phase3-complete` | `01f443c` | Final conformal baseline at floor 0.01 |
+| `phase4-poc` | `389ef48` | PoC replay. **Name clash:** a branch `phase4-poc` also exists and has moved past the tag (to `dbfdb85`), so plain `git checkout phase4-poc` is ambiguous. Use `git checkout refs/tags/phase4-poc` for the tagged state or `refs/heads/phase4-poc` for the branch. |
+| `phase5-complete` | `eea4fef` | Head-only evaluation, hashes verified |
 
 ## Setup
 
@@ -66,17 +81,20 @@ The Roboflow train/val/test splits assign frames at random. As a result, 92% of 
 | calib | 218 | 586 | 754 |
 | test | 210 | 539 | 620 |
 
-The calib split is held out for conformal calibration (Phase 5). Use test only once, after settings are frozen on val.
+The calib split is held out for conformal calibration (Phases 3 and 5). Use test only once per frozen setup, after settings are fixed on val.
 
 ## Repository layout
 
 ```
 configs/            run configs (one YAML per experiment)
 data/manifests/     COCO manifests (committed); sard/roboflow/ keeps the original splits
-data/raw/           images (gitignored)
+data/raw/           images (gitignored); data/processed/ holds the HERIDAL/VisDrone 300-tile sets
+docs/               log.md (decisions), results-phase3*.md, results-phase5.md, HPC.md (cluster)
 results/<run>/      per-run outputs: config.yaml, run.json (git commit, versions), cache/, metrics.json
 results/metrics/    copies of every run's metrics (committed)
-results/figures/    figure sheets for reports
+results/figures/    figures and example sheets for the report
+slurm/              smoke.sbatch, train.sbatch (cluster jobs; see docs/HPC.md)
+tests/              test_adapter.py, dry_run.sh, check_data.py
 src/
   smoke.py              Phase 0 smoke test
   convert_sard.py       SARD YOLO export -> COCO
@@ -88,8 +106,20 @@ src/
   baseline.py           run the model once per (prompt, scale); cache raw detections
   evaluate.py           COCO AP + precision/recall/F1 sweep from the cache (no inference)
   analyze.py            per-block AP, block bootstrap CIs, box counts by size
-  recall_calibration.py preliminary target-vs-achieved recall
+  recall_calibration.py preliminary target-vs-achieved recall (Phase 2; superseded by conformal.py)
   show_examples.py      success/failure figure sheets
+  conformal.py          Phase 3: crc-frame / worst-block recall control, box margin, LOBO, Figure 5
+  conformal_nms.py      Phase 3: NMS variant, recalibrated per tau, chosen on val
+  block_recall.py       per-block recall at a fixed threshold
+  floor_misses.py       people with no box at the cache floor
+  compare_caches.py     check a lower-floor cache against a higher-floor one
+  detector.py           Detector class with the frozen settings and an optional adapter (head.pt or PEFT dir)
+  pipeline.py           Phase 4: replay frames through the calibrated detector
+  poc_examples.py       Phase 4: labelled example sheet
+  train.py              Phase 5: head-only or LoRA + head training (resumable, preemption-safe)
+  p5_detect.py          Phase 5: cache detections from the fine-tuned head with the frozen harness
+  p5_eval.py            Phase 5: gate, recalibration, forgetting check, test once, Table 10
+  p5_figure.py          Phase 5: recall-vs-false-boxes figure and target table (descriptive)
 ```
 
 ## Reproducing the pipeline
@@ -112,9 +142,41 @@ python src/baseline.py --config configs/zeroshot_heridal.yaml
 python src/evaluate.py --run results/zeroshot-heridal-tiles300
 ```
 
-`baseline.py` saves every detection scoring at least 0.05, so threshold sweeps and calibration never re-run the model. An interrupted run resumes from its cache.
+`baseline.py` saves every detection scoring at least the config's `cache_threshold` (0.05, or 0.01 for the Phase 3 calib/val re-runs), so threshold sweeps and calibration never re-run the model. An interrupted run resumes from its cache.
 
-## Results so far
+```bash
+# Phase 3: conformal recall control (offline, from cached detections)
+python src/baseline.py --config configs/baseline_calib_f001.yaml
+python src/baseline.py --config configs/baseline_val_full_f001.yaml
+python src/conformal.py               # -> results/metrics/conformal-baseline.json, docs/results-phase3.md, Figure 5
+python src/conformal_nms.py           # -> results/metrics/conformal-nms.json, docs/results-phase3-nms.md
+python src/block_recall.py --lam 0.25
+
+# Phase 4: proof-of-concept replay (re-runs inference on the configured test blocks)
+python src/pipeline.py --config configs/poc.yaml
+python src/poc_examples.py --run results/poc-replay
+
+# Phase 5: training runs on the cluster -- see docs/HPC.md. Evaluation runs on the Mac:
+export DR_ROOT=~/Documents/Code/disaster-relief      # data/ and runs/p5_head/ inside the repo
+for c in val_f001 calib_f001 heridal visdrone; do python src/p5_detect.py --config configs/p5_head_$c.yaml; done
+python src/p5_eval.py --stage run && python src/p5_eval.py --stage val     # val stage includes the gate
+python src/p5_eval.py --stage calib && python src/p5_eval.py --stage forget
+python src/p5_detect.py --config configs/p5_head_test_f001.yaml             # test: once, after the above
+python src/p5_eval.py --stage test --confirm-test-once                      # refuses a second scoring
+python src/p5_figure.py               # descriptive figure and target table from the saved caches
+```
+
+Cluster training (`src/train.py`, `slurm/*.sbatch`, environment, data layout and pre-submit checklist) is documented in [`docs/HPC.md`](docs/HPC.md).
+
+## Results
+
+Full tables: [`docs/results-phase3.md`](docs/results-phase3.md), [`docs/results-phase3-nms.md`](docs/results-phase3-nms.md) and [`docs/results-phase5.md`](docs/results-phase5.md). The reasons behind each decision are in [`docs/log.md`](docs/log.md). Figures are in `results/figures/`:
+- `conformal-recall-vs-fp.png`: Figure 5, recall against false boxes, zero-shot.
+- `p5-recall-vs-fp.png`: the same plot, zero-shot vs head-only.
+- `poc-examples.jpg`: the Phase 4 example sheet.
+- `baseline-test_*.jpg` and `floor-misses.jpg`: success and failure cases.
+
+### Phase 2: zero-shot baseline
 
 Zero-shot Grounding DINO (tiny). Settings were chosen on val and then frozen: prompt `"person."`, native scale, score threshold 0.3. Brackets show 95% block-bootstrap intervals.
 
@@ -128,11 +190,45 @@ Zero-shot Grounding DINO (tiny). Settings were chosen on val and then frozen: pr
 
 What these results show:
 - **Val vs test.** The gap is mostly scene-to-scene variation: each split has only 6–7 scene blocks, and the bootstrap intervals overlap.
-- **Box-style mismatch.** Half of the test false boxes (84 of 168) are loose boxes on real people that overlap the label by less than 50%. Fine-tuning may close this, but part of any gain could be the model learning SARD's labelling style rather than detecting better.
+- **Box-style mismatch.** Half of the test false boxes (84 of 168) are loose boxes on real people that overlap the label by less than 50%.
 - **Hardest real misses.** People in deep shadow or behind trees (see `results/figures/`).
-- **Preliminary calibration.** Thresholds chosen on calib reach the target recall on val but fall 5–9 points short on test.
 
-Per-condition results (pose, occlusion) are not available yet, because this SARD copy has no condition tags.
+### Phase 3: conformal recall control
+
+`crc-frame` calibrates a score threshold λ on calib so that the expected per-frame miss rate is at most 1 − target. Frames are the calibration unit, and a person counts as found if some kept box has IoU ≥ 0.3 with them.
+- **At the 0.90 target** (λ = 0.250), test frame recall is 0.861 [0.785, 0.935], with 0.456 false boxes per tile.
+- **NMS variant (τ = 0.3, chosen on val):** false boxes per tile fall to 0.219, with frame recall 0.856.
+- **Test falls short at every target** (by 0.03 to 0.11), because recall differs between scene blocks. The weakest test block, 481–520 (forest shadow), reaches 0.703.
+
+### Phase 4: proof-of-concept pipeline
+
+The replay runs frames through detect → NMS → threshold → box margin, at `crc-frame` + NMS, target 0.90.
+- **Speed:** 90 frames and 222 tiles at 0.83 s per tile on the M2 Air.
+- **Per-block frame recall** (all three blocks are test): 0.938 (1321–1360, tall grass), 0.703 (481–520, forest shadow) and 0.987 (281–320, easy).
+- **Consistency:** kept detections match the Phase 3 cache on 222 of 222 tiles.
+
+### Phase 5: head-only fine-tuning (Table 10)
+
+- **What was trained:** the box MLP and the text projection (329,476 parameters).
+- **Training:** an RTX 3090 on the cluster, bf16, batch 2 × gradient accumulation 4. The best epoch (24 of 29, early stopping) was chosen on val AP50.
+- **Evaluation:** on the Mac with the frozen harness. λ was re-calibrated on calib, and test was scored once.
+
+| Measure | Zero-shot | Head-only | LoRA + head |
+|---|---|---|---|
+| SARD val AP50 (gate: > 0.857) | 0.857 | 0.902 | not run (time) |
+| SARD test AP50 | 0.753 [0.678, 0.835] | 0.817 [0.763, 0.877] | not run (time) |
+| Test false boxes per tile, 0.90 target (no NMS) | 0.456 | 0.084 | not run (time) |
+| Test frame recall, 0.90 target (no NMS) | 0.861 | 0.828 | not run (time) |
+| HERIDAL AP50 (300 tiles) | 0.872 | 0.879 | not run (time) |
+| VisDrone AP50 (300 tiles) | 0.542 | 0.457 | not run (time) |
+
+What these results show:
+- **Better detector.** AP rises by about the same amount under IoU ≥ 0.3, centre-in-box and IoU ≥ 0.5 matching. So the gain is not mainly tighter boxes. On test at 0.3, background false boxes drop from 60 to 26, and people with no box near them from 133 to 95. Loose boxes only drop from 84 to 71.
+- **Far fewer false boxes at a calibrated threshold:** about 5× fewer at the 0.90 target.
+- **The test shortfall is larger:** 0.828 against the 0.90 target, compared with 0.861 for zero-shot. Block 481–520 is still the weakest (0.688).
+- **Forgetting on VisDrone** (urban scenes): AP50 drops by 0.085. HERIDAL, which is close to SARD, improves slightly.
+
+Per-condition results (pose, occlusion) are not available, because this SARD copy has no condition tags.
 
 ## Conventions
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # First job on the cluster: environment, GPU, offline model load, data paths, adapter tests and both dry runs.
 # Submit FROM $DR_ROOT/repo:   cd $DR_ROOT/repo && sbatch slurm/smoke.sbatch
-# Expect "SMOKE PASSED" at the end of $DR_ROOT/logs/p5-smoke-<jobid>.out. Lines marked TODO-HPC: see docs/HPC.md.
+# Expect "SMOKE PASSED" at the end of $DR_ROOT/logs/p5-smoke-<jobid>.out (passed: job 4223590). See docs/HPC.md.
 #SBATCH --job-name=p5-smoke
 #SBATCH --partition=gpu-preempt
 #SBATCH --gres=gpu:nvidia_geforce_rtx_3090:1

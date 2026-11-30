@@ -4,7 +4,7 @@
 # Submit FROM $DR_ROOT/repo (the log path below is relative to the submit dir):
 #   cd $DR_ROOT/repo && sbatch slurm/train.sbatch configs/p5_head.yaml
 #   cd $DR_ROOT/repo && sbatch slurm/train.sbatch configs/p5_lora.yaml
-# Lines marked TODO-HPC still need a value or a decision (docs/HPC.md).
+# Phase 5 ran p5_head only (job 4223638); p5_lora was NOT run. Details: docs/HPC.md, "What ran".
 #SBATCH --job-name=p5-train
 #SBATCH --partition=gpu-preempt
 #SBATCH --gres=gpu:nvidia_geforce_rtx_3090:1
@@ -12,7 +12,7 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4                  # matches train.num_workers in the configs
-#SBATCH --mem=32G                          # TODO-HPC: confirm per-job memory limit
+#SBATCH --mem=32G                          # enough for p5_head on the RTX 3090 (job 4223638)
 #SBATCH --requeue                          # preempted jobs go back in the queue
 #SBATCH --signal=B:USR1@300                # warn the batch shell 5 min before the time limit
 #SBATCH --output=../logs/%x-%j.out         # = $DR_ROOT/logs/ when submitted from $DR_ROOT/repo

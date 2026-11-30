@@ -270,3 +270,22 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 - **Adapter:** `runs/p5_head/export/best/head.pt` is gitignored. Its recorded hash (`29e05ca6…`) matches the file on disk.
 - **Scorers:** `src/p5_eval.py` and `src/p5_figure.py` only score the caches and were not hashed in `run.json`. They are committed at `e11a9e7`, so the metrics can be regenerated from there.
 - **Not an eval run:** `results/p5-head-dryrun/run.json` holds only a training `config_hash`, a hash of the config contents rather than of a file.
+
+## 2026-11-29: Phase 5 cluster run (record) and close-out
+
+- **Cluster jobs** (from `logs/` and `runs/p5_head/run.json`):
+  - **Smoke 4223456:** failed at the data check. The data had been copied without the `raw/` level; it was fixed by hand on the cluster.
+  - **Smoke 4223590:** passed (`SMOKE PASSED`, both dry runs included). `sacct`: node g-01-02, elapsed 00:12:34, 0 restarts. The saved log is partial because the earlier failed attempts also wrote to `logs/`; it was not a restart.
+  - **Train 4223638** (`configs/p5_head.yaml`, RTX 3090, node g-01-03): the log shows `restart 0` and `run.json` records no resumes, so it was not requeued (`sacct`: 0 restarts, elapsed 04:30:32). Training ran 00:07–04:36 UTC on 2026-11-26 and stopped early after epoch 29.
+- **Versions:**
+  - Training on the cluster: `transformers 5.24.1`, `peft 0.22.0`, `torch 2.6.0+cu124`.
+  - Evaluation on the Mac: `transformers 5.22.1`, `peft 0.21.2`.
+  - This does not affect results. The cluster's epoch-0 val AP50 (untrained model) was 0.858, reproducing the zero-shot 0.857, and the Mac re-scoring of the head gave 0.902 against the cluster's internal 0.9036.
+- **Not copied back:** `results/metrics/p5-head-train.json` (written by `train.py` inside the cluster checkout).
+- **LoRA + head was not run** (out of time). It is marked as such in `configs/p5_lora.yaml`, the `src/train.py` docstring, `docs/HPC.md` and the README. Only the untrained adapter and the dry runs were tested.
+- **Docs close-out:**
+  - README covers Phases 0–5, the tags (including the `phase4-poc` branch/tag clash and the extra `phase2-done` tag) and the results.
+  - `docs/HPC.md` gains a "What ran" section.
+  - The `TODO-HPC` comments in `slurm/*.sbatch` are replaced by notes; no `#SBATCH` values changed.
+- **Untracked:** `results/p5-head-dryrun/`, which was committed by mistake in `e11a9e7` by a `results/p5-head-*` glob.
+- **Phase 5 is closed.**

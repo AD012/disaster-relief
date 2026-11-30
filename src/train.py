@@ -14,6 +14,8 @@ ignore regions as in evaluate.py). Epoch 0 = the untrained model, scored the sam
 Head: the parameters named in cfg["head"] (default: the shared box MLP and the text
 projection; the class head is a parameter-free text/image dot product). Trained fully.
 LoRA (mode: lora): low-rank adapters on the decoder layers matched by cfg["lora"]["targets"].
+NOT RUN in Phase 5 (out of time): LoRA mode was only tested with an untrained adapter
+(tests/test_adapter.py) and the dry runs (tests/dry_run.sh, Mac and smoke job 4223590). No trained LoRA weights exist.
 The box MLP is tied across all decoder levels by shared parameters, so it is trained as a
 head parameter, not wrapped by PEFT (PEFT would give each tied copy its own adapter).
 
