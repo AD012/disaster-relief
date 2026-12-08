@@ -289,3 +289,14 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
   - The `TODO-HPC` comments in `slurm/*.sbatch` are replaced by notes; no `#SBATCH` values changed.
 - **Untracked:** `results/p5-head-dryrun/`, which was committed by mistake in `e11a9e7` by a `results/p5-head-*` glob.
 - **Phase 5 is closed.**
+
+## 2026-12-07: README Results section expanded (figures, box key, extra tables)
+
+- **README Results:** now shows the figures inline with captions on how tiles were chosen, a box-colour key for both sheet styles, a scores glossary, the zero-shot target table (Table 7), and for Phase 5 a "more scores" table, the error breakdown, per-block test recall and the head-only target table. All numbers are copied from `docs/results-phase3.md`, `docs/results-phase5.md` and `results/metrics/p5_head_summary.json`.
+- **New figures, from saved outputs only** (no inference, nothing chosen on test):
+  - `src/p5_examples.py` → `results/figures/p5-examples.jpg`: zero-shot vs head-only on test frames gss300, gss1337 and gss507, each at its own 0.90-target λ (0.250 / 0.343, no NMS), matching IoU ≥ 0.3.
+    - **Descriptive reuse of already-scored test detections.** The frames are the Phase 4 PoC sheet's, picked by fixed rules before fine-tuning.
+  - `src/p5_plots.py` → three charts:
+    - `p5-training-curve.png`: from `runs/p5_head/log.csv`.
+    - `p5-block-recall.png` and `p5-error-breakdown.png`: from the summary JSON; test numbers are descriptive reuse.
+- **Scene names in the per-block table:** only for blocks already looked at (281–320 easy, 481–520 forest shadow, 1321–1360 tall grass). The other blocks are left blank.

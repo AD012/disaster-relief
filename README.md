@@ -170,11 +170,33 @@ Cluster training (`src/train.py`, `slurm/*.sbatch`, environment, data layout and
 
 ## Results
 
-Full tables: [`docs/results-phase3.md`](docs/results-phase3.md), [`docs/results-phase3-nms.md`](docs/results-phase3-nms.md) and [`docs/results-phase5.md`](docs/results-phase5.md). The reasons behind each decision are in [`docs/log.md`](docs/log.md). Figures are in `results/figures/`:
-- `conformal-recall-vs-fp.png`: Figure 5, recall against false boxes, zero-shot.
-- `p5-recall-vs-fp.png`: the same plot, zero-shot vs head-only.
-- `poc-examples.jpg`: the Phase 4 example sheet.
-- `baseline-test_*.jpg` and `floor-misses.jpg`: success and failure cases.
+Full tables: [`docs/results-phase3.md`](docs/results-phase3.md), [`docs/results-phase3-nms.md`](docs/results-phase3-nms.md) and [`docs/results-phase5.md`](docs/results-phase5.md). The reasons behind each decision are in [`docs/log.md`](docs/log.md). All figures are in `results/figures/`.
+
+### How to read the figures
+
+| Box colour | Phase 2 and Phase 5 example sheets | Phase 4 example sheet |
+|---|---|---|
+| 🟩 green | person found; the number is the detector score | kept box on a person |
+| 🟥 red | false box (score shown) | false box |
+| 🟨 yellow | labelled person the model missed (label box) | missed person |
+| ⬜ grey | ignored region (box side under 4 px) | not used |
+| 🟦 cyan | not used | kept box grown by the box margin m |
+
+Every sheet's caption says how its tiles were chosen: best case, worst case by a fixed rule, or hand-picked. The Phase 2 sheets use IoU ≥ 0.5 matching at score 0.3; the Phase 4 and Phase 5 sheets use IoU ≥ 0.3 at the calibrated threshold λ.
+
+<details>
+<summary><b>How to read the scores</b></summary>
+
+- **AP50 / AP50:95:** COCO average precision with IoU 0.5 to match a label / averaged over IoU 0.5 to 0.95. **AP small:** labels smaller than 32×32 px.
+- **Precision / recall @ 0.3:** at score threshold 0.3, one-to-one matching.
+- **Found:** a person is found if some kept box has IoU ≥ 0.3 with their label (centre-in-box and IoU ≥ 0.5 are reported in the docs).
+- **Frame recall (frame-averaged):** the mean over frames of the share of that frame's people found. This is the quantity the conformal guarantee controls. **Pooled recall** divides all people found by all people.
+- **False boxes per tile:** kept boxes that match no person and no ignore region, divided by the number of 640×640 tiles.
+- **λ:** the score threshold calibrated on the calib split for a target recall (`crc-frame`). **Box margin m:** how much to grow each kept box so that 90% of matched labels fit inside it.
+- **[a, b]:** 2.5–97.5% block bootstrap over whole 40-frame scene blocks. These ranges are descriptive, because val and test have only 6–7 blocks each.
+- **Gap:** achieved test frame recall minus the target.
+
+</details>
 
 ### Phase 2: zero-shot baseline
 
@@ -191,7 +213,16 @@ Zero-shot Grounding DINO (tiny). Settings were chosen on val and then frozen: pr
 What these results show:
 - **Val vs test.** The gap is mostly scene-to-scene variation: each split has only 6–7 scene blocks, and the bootstrap intervals overlap.
 - **Box-style mismatch.** Half of the test false boxes (84 of 168) are loose boxes on real people that overlap the label by less than 50%.
-- **Hardest real misses.** People in deep shadow or behind trees (see `results/figures/`).
+- **Hardest real misses.** People in deep shadow or behind trees (figure below).
+
+| Successes on test (best cases by rule) | Failures: forest shadow, test block 481–520 |
+|---|---|
+| ![Zero-shot successes on test](results/figures/baseline-test_all_tp.jpg) | ![Zero-shot misses under trees](results/figures/baseline-test_481-520_fn.jpg) |
+| Tiles with the most people found and fewest errors, at most one per scene block. | Tiles with the most missed people (yellow) in the hardest test block. |
+
+![False boxes in tall grass](results/figures/baseline-test_1321-1360_fp.jpg)
+
+*Test block 1321–1360 (tall grass): tiles with the most false boxes (red). This block is the main source of background false boxes.*
 
 ### Phase 3: conformal recall control
 
@@ -200,12 +231,33 @@ What these results show:
 - **NMS variant (τ = 0.3, chosen on val):** false boxes per tile fall to 0.219, with frame recall 0.856.
 - **Test falls short at every target** (by 0.03 to 0.11), because recall differs between scene blocks. The weakest test block, 481–520 (forest shadow), reaches 0.703.
 
+| Target | λ | Val frame recall | Test frame recall | Test gap | Test false boxes/tile |
+|---|---|---|---|---|---|
+| 0.70 | 0.449 | 0.674 | 0.593 [0.502, 0.694] | −0.107 | 0.026 |
+| 0.80 | 0.351 | 0.787 | 0.737 [0.645, 0.835] | −0.063 | 0.108 |
+| 0.90 | 0.250 | 0.875 | 0.861 [0.785, 0.935] | −0.039 | 0.456 |
+| 0.95 | 0.139 | 0.932 | 0.921 [0.865, 0.975] | −0.029 | 2.109 |
+
+*Zero-shot, `crc-frame`, no NMS (Table 7 in the report).*
+
+![Recall vs false boxes, zero-shot](results/figures/conformal-recall-vs-fp.png)
+
+*Figure 5: frame recall against false boxes per tile on val and test. Dots mark the λ calibrated on calib for each target.*
+
+![People with no box at the score floor](results/figures/floor-misses.jpg)
+
+*The few people with no qualifying box even at the 0.01 score floor: an edge sliver, and people barely visible against dark rocks and tall grass.*
+
 ### Phase 4: proof-of-concept pipeline
 
 The replay runs frames through detect → NMS → threshold → box margin, at `crc-frame` + NMS, target 0.90.
 - **Speed:** 90 frames and 222 tiles at 0.83 s per tile on the M2 Air.
 - **Per-block frame recall** (all three blocks are test): 0.938 (1321–1360, tall grass), 0.703 (481–520, forest shadow) and 0.987 (281–320, easy).
 - **Consistency:** kept detections match the Phase 3 cache on 222 of 222 tiles.
+
+![PoC example sheet](results/figures/poc-examples.jpg)
+
+*Replay at `crc-frame` + NMS, target 0.90 (λ = 0.250, m = 0.304). Rows: best frame of the easy block; most false boxes in 1321–1360; most missed people in 481–520, shown as is; best frame of 481–520. Cyan boxes are the kept boxes grown by m.*
 
 ### Phase 5: head-only fine-tuning (Table 10)
 
@@ -222,11 +274,69 @@ The replay runs frames through detect → NMS → threshold → box margin, at `
 | HERIDAL AP50 (300 tiles) | 0.872 | 0.879 | not run (time) |
 | VisDrone AP50 (300 tiles) | 0.542 | 0.457 | not run (time) |
 
+More scores (same evaluation; full tables in [`docs/results-phase5.md`](docs/results-phase5.md)):
+
+| Measure | Zero-shot | Head-only |
+|---|---|---|
+| SARD val AP50:95 | 0.470 | 0.502 |
+| SARD test AP50:95 | 0.413 | 0.454 |
+| SARD test AP small | 0.092 | 0.143 |
+| SARD test precision / recall @ 0.3 (IoU ≥ 0.5) | 0.722 / 0.706 | 0.793 / 0.775 |
+| λ at the 0.90 target (calibrated on calib) | 0.250 | 0.343 |
+| Test false boxes per tile, 0.90 target, NMS 0.3 | 0.219 | 0.050 |
+| Test frame recall, 0.90 target, NMS 0.3 | 0.856 | 0.827 |
+| HERIDAL AP50:95 | 0.520 | 0.531 |
+| VisDrone AP50:95 | 0.237 | 0.185 |
+
 What these results show:
 - **Better detector.** AP rises by about the same amount under IoU ≥ 0.3, centre-in-box and IoU ≥ 0.5 matching. So the gain is not mainly tighter boxes. On test at 0.3, background false boxes drop from 60 to 26, and people with no box near them from 133 to 95. Loose boxes only drop from 84 to 71.
 - **Far fewer false boxes at a calibrated threshold:** about 5× fewer at the 0.90 target.
 - **The test shortfall is larger:** 0.828 against the 0.90 target, compared with 0.861 for zero-shot. Block 481–520 is still the weakest (0.688).
 - **Forgetting on VisDrone** (urban scenes): AP50 drops by 0.085. HERIDAL, which is close to SARD, improves slightly.
+
+![Training curve](results/figures/p5-training-curve.png)
+
+*Val AP50 per epoch during training (the cluster's internal eval). Dashed line: zero-shot 0.857. Epoch 0 is the untrained model; the best epoch is 24 (0.904), and training stopped early after epoch 29.*
+
+![Zero-shot vs head-only on the same test frames](results/figures/p5-examples.jpg)
+
+*The same three test frames as the Phase 4 sheet (picked before fine-tuning), each model at its own threshold for the 0.90 target (0.250 vs 0.343, no NMS). Head-only drops the background false boxes in the grass but still misses the people in forest shadow. This re-uses the saved test detections and is descriptive.*
+
+![Recall vs false boxes, zero-shot vs head-only](results/figures/p5-recall-vs-fp.png)
+
+*Frame recall against false boxes per tile. Dashed lines are zero-shot and solid lines head-only; squares and circles mark each model's calibrated λ per target. Head-only gives more recall for the same false boxes, but its λ under-covers more on test.*
+
+**Errors by cause at score 0.3 on test** (one-to-one matching at IoU ≥ 0.5, the Phase 2 rule):
+
+| Model | People found | False: loose box on a person | False: duplicate | False: background | Missed: a loose box overlaps | Missed: no box near |
+|---|---|---|---|---|---|---|
+| Zero-shot | 437 | 84 | 24 | 60 | 49 | 133 |
+| Head-only | 480 | 71 | 28 | 26 | 44 | 95 |
+
+![Errors by cause](results/figures/p5-error-breakdown.png)
+
+**Per-block test frame recall at the 0.90 target** (no NMS; each model at its own λ):
+
+| Block | Scene | Frames | Zero-shot | Head-only |
+|---|---|---|---|---|
+| 201–240 | | 30 | 0.785 | 0.728 |
+| 281–320 | easy | 25 | 0.987 | 0.973 |
+| 481–520 | forest shadow | 30 | 0.703 | 0.688 |
+| 1161–1200 | | 25 | 1.000 | 0.980 |
+| 1321–1360 | tall grass | 35 | 0.952 | 0.900 |
+| 1561–1600 | | 30 | 0.771 | 0.726 |
+| 1681–1720 | | 35 | 0.856 | 0.839 |
+
+![Per-block test recall](results/figures/p5-block-recall.png)
+
+**Target vs achieved, head-only** (`crc-frame`, no NMS; λ calibrated on calib for each target):
+
+| Target | λ | Val frame recall | Test frame recall | Test gap | Test false boxes/tile |
+|---|---|---|---|---|---|
+| 0.70 | 0.494 | 0.707 | 0.587 [0.504, 0.695] | −0.113 | 0.006 |
+| 0.80 | 0.436 | 0.784 | 0.673 [0.598, 0.759] | −0.127 | 0.011 |
+| 0.90 | 0.343 | 0.878 | 0.828 [0.749, 0.910] | −0.072 | 0.084 |
+| 0.95 | 0.227 | 0.925 | 0.926 [0.875, 0.977] | −0.024 | 0.551 |
 
 Per-condition results (pose, occlusion) are not available, because this SARD copy has no condition tags.
 
