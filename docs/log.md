@@ -338,3 +338,33 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 
 - **Not like the old sheet:** gss1337 head-only at 0.343 reads 6/6 here but 5/6 on `p5-examples.jpg`. One person's best box (IoU 0.55) is taken by a neighbour under one-to-one matching, but it still counts as found under the any-box rule.
 - **Duplicate:** the extra gss507 find at 0.227 comes with a duplicate box on the same person (scores 0.289 and 0.242), which is the 1 false box.
+
+## 2026-12-08: "Where fine-tuning helps" example sheet (frames selected to illustrate; descriptive)
+
+- **Descriptive reuse of saved test detections** (`results/baseline-test`, `results/p5-head-test-f001`): no new inference, and nothing chosen for the model or thresholds.
+- **Selected to illustrate, not typical:** the frames were picked *from the test results* to show cases where fine-tuning helps.
+- **Command:** `python src/p5_examples_best.py` → `results/figures/p5-examples-best.jpg`.
+- **Rows:** zero-shot at λ = 0.250 (0.90 target) and head-only at λ = 0.227 (0.95 target), both from `results/metrics/p5_head_summary.json`, no NMS.
+- **Counting, as in the three-threshold sheet:**
+  - Found = any kept box with IoU ≥ 0.3.
+  - False boxes = one-to-one IoU ≥ 0.3 false positives.
+- **Frame categories** over all 210 test frames (every frame has people), head-only vs zero-shot:
+
+| Category | Frames | Rule |
+|---|---|---|
+| Better | 66 | more found and no more false boxes, or same found and fewer false boxes |
+| Same | 69 | same found, same false boxes |
+| Worse | 55 | fewer found and no fewer false boxes, or same found and more false boxes |
+| Mixed | 20 | more found with more false boxes, or fewer found with fewer false boxes |
+
+- **Totals reproduce the summary:** 556 vs 509 people found, and 297 vs 246 false boxes (0.551 vs 0.456 per tile).
+- **Selection rule:** among "better" frames, rank by extra people found, then false boxes removed, then median person box side (visibility), then frame number. Take the top 4, at most one per 40-frame block.
+
+| Frame | Block | Zero-shot | Head-only |
+|---|---|---|---|
+| gss510 | 481–520 | found 3/5, 3 false | found 5/5, 1 false |
+| gss222 | 201–240 | found 1/4, 3 false | found 2/4, 0 false |
+| gss1585 | 1561–1600 | found 1/2, 1 false | found 2/2, 0 false |
+| gss1713 | 1681–1720 | found 1/2, 1 false | found 2/2, 0 false |
+
+- **Existing sheets unchanged:** `p5-examples.jpg` and `p5-examples-3thr.jpg` have the same md5 as before.
