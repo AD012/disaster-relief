@@ -300,3 +300,41 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
     - `p5-training-curve.png`: from `runs/p5_head/log.csv`.
     - `p5-block-recall.png` and `p5-error-breakdown.png`: from the summary JSON; test numbers are descriptive reuse.
 - **Scene names in the per-block table:** only for blocks already looked at (281–320 easy, 481–520 forest shadow, 1321–1360 tall grass). The other blocks are left blank.
+
+## 2026-12-07: Test people found/missed at two operating points (descriptive)
+
+- **Descriptive reuse of the test scoring.** Counted from saved detections only (`results/p5-head-test-f001`, `results/baseline-test`): no new inference, nothing chosen on test. Both λ values are the calib-calibrated ones in `results/metrics/p5_head_summary.json`. No NMS. Found = at least one kept box with IoU ≥ 0.3 (any box, not one-to-one), out of 619 test people (ignore regions excluded).
+
+| Model, target | λ | Found | Missed | Pooled recall |
+|---|---|---|---|---|
+| Head-only, 0.95 | 0.227 | 556 | 63 | 0.898 |
+| Zero-shot, 0.90 | 0.250 | 509 | 110 | 0.822 |
+
+- **Agrees with the summary JSON:** pooled recall 0.8982 / 0.8223 matches `test.operating.{ft,zs}.no_nms` `recall`.
+- **Matching rule matters a little:** with one-to-one matching at IoU ≥ 0.3 (`match_image`, as on the example sheets), the counts are 553 / 66 (0.893) and 505 / 114 (0.816).
+
+## 2026-12-08: Head-only test people found/missed at the 0.90-target threshold (descriptive)
+
+- **Descriptive reuse of the test scoring.** Counted from the saved head-only detections only (`results/p5-head-test-f001`): no new inference, nothing chosen on test. λ = 0.343 (calib-calibrated 0.90 target, from `results/metrics/p5_head_summary.json`), no NMS. Found = any kept box with IoU ≥ 0.3, out of 619 test people (ignore regions excluded); same rule as the 2026-12-07 entry.
+- **Result:** found 490, missed 129, pooled recall 0.792. This matches the summary JSON's `test.operating.ft.no_nms["0.90"].recall` (0.7916).
+
+## 2026-12-08: Three-threshold comparison sheet (descriptive)
+
+- **Descriptive reuse of saved test detections** (`results/baseline-test`, `results/p5-head-test-f001`): no new inference, nothing chosen on test. Same frames as the PoC sheet (gss300, gss1337, gss507, picked by fixed rules before fine-tuning).
+- `python src/p5_examples.py --sheet 3thr` → `results/figures/p5-examples-3thr.jpg`. Three rows per frame, each λ from `results/metrics/p5_head_summary.json`, calibrated on calib, no NMS:
+  1. zero-shot at 0.250;
+  2. head-only at 0.343 (fewest false boxes);
+  3. head-only at 0.227 (highest recall).
+- **Counting:**
+  - Found = any kept box with IoU ≥ 0.3, as in the 556/63 count and the summary's pooled recall.
+  - False boxes = one-to-one IoU ≥ 0.3 false positives, as in the summary's `fp_per_tile`, so duplicates count.
+- **`p5-examples.jpg` unchanged:** the default `python src/p5_examples.py` still rebuilds it byte for byte (one-to-one found), which was checked by md5.
+
+| Frame | Zero-shot 0.250 | Head-only 0.343 | Head-only 0.227 |
+|---|---|---|---|
+| gss300 | 4/4, 1 false | 4/4, 0 false | 4/4, 1 false |
+| gss1337 | 6/6, 4 false | 6/6, 2 false | 6/6, 2 false |
+| gss507 | 3/7, 0 false | 3/7, 0 false | 4/7, 1 false |
+
+- **Not like the old sheet:** gss1337 head-only at 0.343 reads 6/6 here but 5/6 on `p5-examples.jpg`. One person's best box (IoU 0.55) is taken by a neighbour under one-to-one matching, but it still counts as found under the any-box rule.
+- **Duplicate:** the extra gss507 find at 0.227 comes with a duplicate box on the same person (scores 0.289 and 0.242), which is the 1 false box.
