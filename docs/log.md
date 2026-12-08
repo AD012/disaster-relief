@@ -401,3 +401,46 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 
 - **Rendering:** tiles are drawn at native size, with 2 px boxes. The 640×540 tile is padded with black.
 - **Existing sheets unchanged:** `p5-examples.jpg`, `p5-examples-3thr.jpg` and `p5-examples-best.jpg` have the same md5 as before.
+
+## 2026-12-08: "Limitations in rescue-like terrain" example sheet (selected to illustrate limitations)
+
+- **Saved detections only:** no new inference, and nothing chosen for the models or thresholds.
+- **Selected to illustrate limitations, not typical:** only example frames/tiles were picked.
+- **Command:** `python src/p5_terrain_limits.py` → `results/figures/p5-terrain-limits.jpg` (1600×2849).
+- **SARD rows** (test): zero-shot at λ = 0.250 and head-only at λ = 0.227, no NMS.
+  - Found = any kept box with IoU ≥ 0.3.
+  - False boxes = one-to-one IoU ≥ 0.3.
+  - Totals asserted: 509 / 556 found.
+- **HERIDAL rows** (300 tiles): both at score 0.3, one-to-one at IoU ≥ 0.5, as in the forgetting check. Totals asserted against the stored `forgetting` tp/fp.
+
+| Source (unit) | Better | Same | Worse | Mixed |
+|---|---|---|---|---|
+| SARD test (210 frames) | 66 | 69 | 55 | 20 |
+| HERIDAL (300 tiles) | 26 | 225 | 45 | 4 |
+
+- **Median person size** (shorter side, px):
+
+| Source | Model | Found | Missed |
+|---|---|---|---|
+| SARD | Zero-shot | 41 (n = 509) | 26 (n = 110) |
+| SARD | Head-only | 40 (n = 556) | 22 (n = 63) |
+| HERIDAL | Zero-shot | 53 (n = 294) | 42 (n = 43) |
+| HERIDAL | Head-only | 53 (n = 300) | 49 (n = 37) |
+
+- **Selection rules:**
+  - **SARD "hard for both":** frames ranked by people missed by both, then median shorter side of those people. At most one per 40-frame block. Frames already on the other SARD sheets (gss300, 1337, 507, 510, 222, 1585, 1713) are skipped, so gss507 and gss222 (otherwise first) are not repeated.
+  - **HERIDAL:** one "hard for both" and one "fine-tuned misses", ranked by count, then people with no kept box near them (IoU < 0.1), then median shorter side. Different source images.
+- **Judged by eye:**
+  - Source image ZRI_2061 is a park (gravel path, bench, paved edge), so it is excluded as not natural terrain.
+  - The first run picked its tile 163. Excluding it also drops tiles 169 and 173 from the same image.
+
+| Tag | Example | Scene | Zero-shot | Head-only |
+|---|---|---|---|---|
+| hard for both | SARD gss514 (481–520) | forest edge, shadow | found 3/6, 2 false | found 3/6, 1 false |
+| hard for both | SARD gss1575 (1561–1600) | tall grass | found 1/3, 0 false | found 1/3, 0 false |
+| hard for both | HERIDAL tile 110 (MED_0003) | rocks, scrub, shadow | found 1/3, 1 false | found 1/3, 1 false |
+| fine-tuned misses | HERIDAL tile 45 (MED_3040) | rocky slope, bushes | found 1/1, 0 false | found 0/1, 0 false |
+
+- **HERIDAL tile 110:** its two missed people stand together in shadow, and both models draw one merged box around them. That box counts as a false box and both people as missed at IoU ≥ 0.5. It is a merged-box failure, not a total miss.
+- **HERIDAL tile 45:** head-only has no box near the person (a true miss).
+- **Existing sheets unchanged:** all four other `p5-*.jpg` sheets have the same md5 as before.
