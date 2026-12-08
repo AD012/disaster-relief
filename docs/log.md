@@ -368,3 +368,36 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 | gss1713 | 1681–1720 | found 1/2, 1 false | found 2/2, 0 false |
 
 - **Existing sheets unchanged:** `p5-examples.jpg` and `p5-examples-3thr.jpg` have the same md5 as before.
+
+## 2026-12-08: "Limitations on VisDrone" example sheet (tiles selected to illustrate limitations)
+
+- **Saved detections only:** `results/zeroshot-visdrone-tiles300`, `results/p5-head-visdrone`. No new inference and nothing chosen for the models; only example tiles are selected.
+- **Selected to illustrate limitations, not typical.**
+- **Command:** `python src/p5_visdrone_limits.py` → `results/figures/p5-visdrone-limits.jpg` (1280×2790).
+- **Scoring:** both models at score 0.3, one-to-one matching at IoU ≥ 0.5, as in `p5_eval.py --stage forget`. The per-tile counts sum to the stored `forgetting` tp/fp (checked by assertions):
+  - zero-shot: 1429/3295 found, 578 false boxes;
+  - head-only: 1113/3295 found, 488 false boxes.
+- **Tile categories** (head-only vs zero-shot, same rules as the SARD best-cases sheet): better 46, same 85, worse 102, mixed 67 (of 300).
+- **Median person size** (shorter side / height, px):
+
+| Model | Found | Missed |
+|---|---|---|
+| Zero-shot | 14 / 31 (n = 1429) | 9 / 21 (n = 1866) |
+| Head-only | 15 / 33 (n = 1113) | 9 / 21 (n = 2182) |
+
+- **Selection rule:**
+  - Only tiles where the median shorter side of the relevant people is ≥ 10 px.
+  - Ranked by count, then that median, then tile id.
+  - At most one tile per VisDrone sequence.
+  - **Forgetting:** most people found by zero-shot but missed by head-only.
+  - **Hard for both:** most people missed by both, with at least half the tile's people missed.
+
+| Tag | Tile | Source image | Zero-shot | Head-only |
+|---|---|---|---|---|
+| forgetting | 6 | 0000001_04527_d_0000008 | found 13/32, 5 false | found 4/32, 0 false |
+| forgetting | 50 | 0000193_01705_d_0000112 | found 11/32, 8 false | found 4/32, 6 false |
+| hard for both | 27 | 0000086_01443_d_0000004 | found 12/78, 0 false | found 7/78, 0 false |
+| hard for both | 190 | 0000291_03201_d_0000884 | found 6/67, 0 false | found 5/67, 0 false |
+
+- **Rendering:** tiles are drawn at native size, with 2 px boxes. The 640×540 tile is padded with black.
+- **Existing sheets unchanged:** `p5-examples.jpg`, `p5-examples-3thr.jpg` and `p5-examples-best.jpg` have the same md5 as before.
