@@ -1,6 +1,8 @@
 # Phase 5: fine-tune Grounding DINO Tiny on SARD train tiles, LoRA on the decoder + head.
-# NOT RUN (out of time). Tested only as an untrained adapter (tests/test_adapter.py) and in the dry runs
-# (Mac and smoke job 4223590). No trained LoRA results exist; head-only (p5_head.yaml) is the fine-tuned model.
+# Run started 2026-12-11, after the head-only test results were known (plan pre-registered in docs/log.md).
+# Previously not run (out of time); tested as an untrained adapter (tests/test_adapter.py,
+# tests/test_lora_roundtrip.py) and in the dry runs (Mac and smoke job 4223590).
+# Cluster: sbatch slurm/train.sbatch configs/p5_lora.yaml -> $DR_ROOT/runs/p5_lora.
 # src/train.py reads only train and val; early stopping and hyperparameter choice use val AP50.
 run_name: p5-lora
 seed: 0

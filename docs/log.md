@@ -444,3 +444,49 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 - **HERIDAL tile 110:** its two missed people stand together in shadow, and both models draw one merged box around them. That box counts as a false box and both people as missed at IoU ≥ 0.5. It is a merged-box failure, not a total miss.
 - **HERIDAL tile 45:** head-only has no box near the person (a true miss).
 - **Existing sheets unchanged:** all four other `p5-*.jpg` sheets have the same md5 as before.
+
+## 2026-12-11: LoRA + head fine-tune: plan pre-registered before training
+
+- **Status:** LoRA + head (`configs/p5_lora.yaml`) was marked not run in Phase 5. It is now being run.
+- **Timing, stated plainly:** this run starts after the head-only results on test were known (test AP50 0.817, frame recall 0.828 and 0.084 false boxes per tile at the 0.90 target; see `results/metrics/p5_head_summary.json`). LoRA is therefore not a blind comparison. The gate and evaluation below are fixed now, before any LoRA training.
+- **Settings:** as in `configs/p5_lora.yaml` at the commit that adds this entry, and not tuned afterwards:
+  - LoRA r = 8, alpha = 16, dropout 0.05, on the decoder attention and FFN layers;
+  - lr_lora 2e-4, head lr 1e-4;
+  - 30 epochs, early stopping patience 5 with min_delta 0.002 on val AP50;
+  - batch 2 × grad_accum 4, bf16.
+- **Change rule:** any change to these settings, or a second LoRA run, will be logged here first, with the reason.
+- **Data:** `src/train.py` reads only train and val (`ALLOWED_SPLITS`). The best epoch is chosen on val AP50.
+- **Output:** `$DR_ROOT/runs/p5_lora` (from `slurm/train.sbatch`), with `export/best/` holding `adapter_config.json`, the LoRA weights and `head.pt`.
+- **Gate:** on full val, measured exactly as for head-only (`p5_detect.py` cache at floor 0.01, scored at floor 0.05 by `p5_eval.py`), not from `train.py`'s internal log:
+  - **Improvement:** LoRA val AP50 above head-only's stored val AP50 of 0.9017 (`results/metrics/p5_head_summary.json`), scored with the same `p5_detect` / `p5_eval` pipeline, counts as an improvement over head-only.
+  - Gate stated to 4 decimals to avoid a rounding band; set before any LoRA training.
+  - **Minimum:** LoRA val AP50 ≥ 0.857 (zero-shot) is required for LoRA to be evaluated further and reported as a fine-tuned model.
+  - **Below 0.857:** the run is recorded here as failing the gate, with its val AP50, and is not evaluated further.
+- **Evaluation:** repeats the head-only steps exactly:
+  1. val gate;
+  2. recalibrate crc-frame on calib (same targets 0.70/0.80/0.90/0.95, box margin, NMS variant);
+  3. forgetting check on the HERIDAL and VisDrone 300-tile sets;
+  4. test scored once, with the summary and tables written as for head-only.
+  - No step is repeated after test.
+  - Head-only results, configs and `results/metrics/p5_head_summary.json` are not changed.
+- **Pre-flight on the Mac:** see the next entry.
+
+## 2026-12-11: LoRA pre-flight on the Mac (before cluster work)
+
+- **LoRA adapters:** 72 modules, 12 in each of the 6 decoder layers:
+  - `self_attn`: query, key, value, out_proj;
+  - `encoder_attn_text`: query, key, value, out_proj;
+  - `encoder_attn`: value_proj, output_proj;
+  - `fc1`, `fc2`.
+- **Parameter counts:** 466,944 LoRA parameters plus 329,476 head parameters (box MLP and text projection), so 796,420 trainable in total.
+- **Export:** `export/<best|last>/` holds `adapter_config.json`, `adapter_model.safetensors` and `head.pt`.
+  - `src/detector.py` loads `head.pt` first, then the PEFT adapter.
+  - The adapter hook reports `peft`, with 8 head keys loaded and 0 unexpected.
+- **New test `tests/test_lora_roundtrip.py`:** in-memory detections equal the detections after export and reload through the hook, exactly.
+  - Run for the untrained adapter.
+  - Run for a control with seeded noise on LoRA B and the text projection, whose detections differ from the untrained ones, so the round trip really carries the weights.
+- **Tests on the Mac:**
+  - `python -m unittest discover -s tests -v`: 5 tests OK (4 existing, 1 new).
+  - `tests/check_data.py`: OK.
+  - `tests/dry_run.sh` for `p5_head` and `p5_lora`: both passed (preempt → exit 75, resume, already-finished, hook load).
+- **Notes updated:** the "not run" notes in `configs/p5_lora.yaml` and the `src/train.py` docstring now say "run started 2026-12-11". No settings changed, and the head-only configs and results are untouched.
