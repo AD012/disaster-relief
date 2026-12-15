@@ -7,7 +7,8 @@ COCO-results cache format), except the model is loaded through detector.Detector
 cfg["adapter"] (resolved under $DR_ROOT). The cache lands in results/<run_name>/cache/person_s1.json,
 so evaluate.py, analyze.py and conformal.py read it unchanged. run.json also records the
 adapter's SHA-256, the loader's key counts, and the SHA-256 of this script and its configs.
-Existing caches are skipped.
+Existing caches are skipped. cfg["adapter"] may be a head.pt file (head-only) or a LoRA export directory
+(adapter_config.json + LoRA weights + head.pt); a directory is hashed file by file.
 """
 import argparse, hashlib, json, time
 from pathlib import Path
@@ -22,7 +23,12 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    """SHA-256 of a file; for a directory (LoRA export), of the sorted 'relative path  file hash' lines."""
+    path = Path(path)
+    if path.is_dir():
+        lines = "".join(f"{f.relative_to(path).as_posix()}  {sha256(f)}\n" for f in sorted(path.rglob("*")) if f.is_file())
+        return hashlib.sha256(lines.encode()).hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
@@ -36,7 +42,8 @@ def main():
     images = select_images(cfg)
     adapter = under_root(cfg["adapter"])
     det = Detector(adapter=adapter, floor=cfg["cache_threshold"], text_threshold=cfg["text_threshold"])
-    if det.adapter_info["unexpected"]:
+    info = det.adapter_info
+    if info.get("unexpected") or info.get("head", {}).get("unexpected"):   # head.pt file, or head.pt inside a LoRA dir
         raise SystemExit(f"adapter has unexpected keys: {det.adapter_info}")
     run_dir = start_run(cfg, image_ids=[im["id"] for im in images], adapter_sha256=sha256(adapter),
                         adapter_info=det.adapter_info, data_root=str(under_root(cfg["data_root"])),

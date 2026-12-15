@@ -490,3 +490,39 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
   - `tests/check_data.py`: OK.
   - `tests/dry_run.sh` for `p5_head` and `p5_lora`: both passed (preempt → exit 75, resume, already-finished, hook load).
 - **Notes updated:** the "not run" notes in `configs/p5_lora.yaml` and the `src/train.py` docstring now say "run started 2026-12-11". No settings changed, and the head-only configs and results are untouched.
+
+## 2026-12-15: LoRA + head run: provenance
+
+- **Cancelled first submission:** job 4301693 was cancelled because a typo produced a wrong config path (`configs/p5_lora.yamlsqueue`). No training ran.
+- **Real training job:** the job ID, elapsed time, node and restarts will be added from `sacct`.
+- **Checksums verified:** all 14 files in `runs/p5_lora/` match the cluster's list (`shasum -a 256 -c`, paths relative to `runs/p5_lora`): same 14 paths, same hashes.
+  - The list is kept for provenance as `results/p5_lora.sha256`. It is git-ignored like the rest of `results/`, so it needs `git add -f`.
+
+## 2026-12-15: LoRA + head run summary and val gate (pre-registered 2026-12-11)
+
+- **Run:** job 4303692 on CUDA, bf16, commit `f82d3bd` (the pre-registration commit, clean tree).
+  - The config hash matches `configs/p5_lora.yaml` at that commit, and the export `meta.json` hash matches the run.
+  - 0 resumes.
+- **Training:** 14 epochs of 30. Early stopping fired after epoch 14, with no gain > 0.002 over epoch 9 for 5 epochs.
+  - Median 571 s per epoch (about 9.5 min). Epoch 0 (untrained model): val AP50 0.8581.
+  - Best epoch 9: internal val AP50 0.9188.
+  - Epochs 10, 12 and 14 scored 0.9195, 0.9204 and 0.9193 internally, but none beat 0.9188 by more than `min_delta` (0.002).
+- **Val re-scoring** with the head-only pipeline:
+  - `p5_detect.py` with `configs/p5_lora_val_f001.yaml`, cache floor 0.01.
+  - `src/p5_lora_eval.py`, which uses `p5_eval`'s scorers unchanged: AP at floor 0.05, block bootstrap of 2000 resamples, seed 0.
+  - The head-only and zero-shot val AP50 recomputed from their caches match the stored values.
+
+| Val (553 tiles) | Zero-shot | Head-only | LoRA + head | LoRA 95% range |
+|---|---|---|---|---|
+| AP50 | 0.8567 | 0.9017 | **0.9198** | [0.8854, 0.9479] |
+| AP50:95 | 0.4695 | 0.5018 | 0.5074 | [0.4736, 0.5798] |
+| AP small | 0.2830 | 0.3329 | 0.3306 | [0.2035, 0.3690] |
+
+- **Paired block bootstrap**, LoRA minus the other model on the same draws:
+  - vs head-only: AP50 +0.0181 [0.0028, 0.0347], share > 0 = 0.994; AP50:95 +0.0056 [−0.0065, 0.0178], 0.80.
+  - vs zero-shot: AP50 +0.0631 [0.0296, 0.0929], 1.00; AP50:95 +0.0379 [0.0193, 0.0589], 1.00.
+- **Gate result:** LoRA val AP50 0.9198 is above head-only's stored 0.9017, so it **passes as an improvement**. It is also ≥ 0.857, so it is evaluated further.
+  - Caveat, as for head-only: val also chose the best epoch, so this val AP50 is optimistic.
+- **Not yet done:** calib, forgetting check and test are waiting for confirmation.
+- **Code change:** `src/p5_detect.py` now accepts a LoRA export directory (hashed file by file) and checks unexpected head keys inside it. Head-only behaviour is unchanged.
+  - The LoRA val cache's `run.json` records `dirty: true` with the code hashes; they will be checked against the commit.

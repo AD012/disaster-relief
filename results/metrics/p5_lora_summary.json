@@ -1,0 +1,518 @@
+{
+ "run": {
+  "dir": "/Users/ash/Documents/Code/disaster-relief/runs/p5_lora",
+  "commit": "f82d3bdc1a3a319e13966bac68017a07306ef799",
+  "dirty": false,
+  "branch": "phase5-hpc",
+  "config_hash": "a1c6aae85af2f6db706ffdddb4908568eedf9130503e3b5441886766646ec85c",
+  "export_meta_hash_matches": true,
+  "export_meta_epoch": 9,
+  "slurm_job": "4303692",
+  "started": "2026-12-14T17:12:18+00:00",
+  "updated": "2026-12-14T19:26:02+00:00",
+  "device": "cuda",
+  "precision": "bf16",
+  "versions": {
+   "python": "3.11.18",
+   "torch": "2.6.0+cu124",
+   "transformers": "5.24.1",
+   "peft": "0.22.0"
+  },
+  "batch_size": 2,
+  "grad_accum": 4,
+  "effective_batch": 8,
+  "lora": {
+   "r": 8,
+   "alpha": 16,
+   "dropout": 0.05,
+   "targets": [
+    "model\\.decoder\\.layers\\.\\d+\\.(self_attn|encoder_attn_text)\\.(query|key|value|out_proj)",
+    "model\\.decoder\\.layers\\.\\d+\\.encoder_attn\\.(value_proj|output_proj)",
+    "model\\.decoder\\.layers\\.\\d+\\.(fc1|fc2)"
+   ]
+  },
+  "lr": 0.0001,
+  "lr_lora": 0.0002,
+  "epochs_run": 14,
+  "epochs_max": 30,
+  "early_stopped": true,
+  "early_stopping": {
+   "patience": 5,
+   "min_delta": 0.002
+  },
+  "status": "done",
+  "resumes": 0,
+  "best": {
+   "epoch": 9,
+   "val_AP50": 0.9188
+  },
+  "params_trained": 796420,
+  "params_head": 329476,
+  "epoch0_val_AP50": 0.8581,
+  "seconds_per_epoch_median": 570.7,
+  "selection_note": "best epoch chosen on val AP50 (internal eval, floor 0.05, CUDA bf16); a new best needs a gain > min_delta over the current best",
+  "epochs": [
+   {
+    "epoch": 0,
+    "val_AP50": 0.8581,
+    "val_AP50:95": 0.4702,
+    "val_loss": 0.8628,
+    "best": true
+   },
+   {
+    "epoch": 1,
+    "val_AP50": 0.8802,
+    "val_AP50:95": 0.4873,
+    "val_loss": 0.796,
+    "best": true
+   },
+   {
+    "epoch": 2,
+    "val_AP50": 0.8938,
+    "val_AP50:95": 0.5067,
+    "val_loss": 0.7673,
+    "best": true
+   },
+   {
+    "epoch": 3,
+    "val_AP50": 0.8976,
+    "val_AP50:95": 0.4953,
+    "val_loss": 0.7616,
+    "best": true
+   },
+   {
+    "epoch": 4,
+    "val_AP50": 0.8997,
+    "val_AP50:95": 0.4899,
+    "val_loss": 0.7638,
+    "best": true
+   },
+   {
+    "epoch": 5,
+    "val_AP50": 0.9079,
+    "val_AP50:95": 0.5088,
+    "val_loss": 0.7395,
+    "best": true
+   },
+   {
+    "epoch": 6,
+    "val_AP50": 0.9132,
+    "val_AP50:95": 0.5123,
+    "val_loss": 0.7434,
+    "best": true
+   },
+   {
+    "epoch": 7,
+    "val_AP50": 0.9167,
+    "val_AP50:95": 0.5148,
+    "val_loss": 0.7365,
+    "best": true
+   },
+   {
+    "epoch": 8,
+    "val_AP50": 0.9172,
+    "val_AP50:95": 0.5156,
+    "val_loss": 0.7382,
+    "best": false
+   },
+   {
+    "epoch": 9,
+    "val_AP50": 0.9188,
+    "val_AP50:95": 0.5095,
+    "val_loss": 0.738,
+    "best": true
+   },
+   {
+    "epoch": 10,
+    "val_AP50": 0.9195,
+    "val_AP50:95": 0.5115,
+    "val_loss": 0.7313,
+    "best": false
+   },
+   {
+    "epoch": 11,
+    "val_AP50": 0.9167,
+    "val_AP50:95": 0.4988,
+    "val_loss": 0.7387,
+    "best": false
+   },
+   {
+    "epoch": 12,
+    "val_AP50": 0.9204,
+    "val_AP50:95": 0.506,
+    "val_loss": 0.7414,
+    "best": false
+   },
+   {
+    "epoch": 13,
+    "val_AP50": 0.9168,
+    "val_AP50:95": 0.4964,
+    "val_loss": 0.7453,
+    "best": false
+   },
+   {
+    "epoch": 14,
+    "val_AP50": 0.9193,
+    "val_AP50:95": 0.5012,
+    "val_loss": 0.7379,
+    "best": false
+   }
+  ]
+ },
+ "val": {
+  "lora": {
+   "tiles": 553,
+   "floor": 0.05,
+   "AP50": 0.9198,
+   "AP50:95": 0.5074,
+   "AP_small": 0.3306,
+   "rules": {
+    "iou30": {
+     "AP": 0.9466,
+     "precision": 0.9166,
+     "recall": 0.907,
+     "tp": 780,
+     "fp": 71,
+     "fn": 80
+    },
+    "centre": {
+     "AP": 0.9475,
+     "precision": 0.9201,
+     "recall": 0.9105,
+     "tp": 783,
+     "fp": 68,
+     "fn": 77
+    },
+    "iou50": {
+     "AP": 0.9198,
+     "precision": 0.8872,
+     "recall": 0.8779,
+     "tp": 755,
+     "fp": 96,
+     "fn": 105
+    }
+   },
+   "ranges": {
+    "AP50": [
+     0.8854,
+     0.9479
+    ],
+    "AP50:95": [
+     0.4736,
+     0.5798
+    ],
+    "AP_small": [
+     0.2035,
+     0.369
+    ],
+    "iou30.AP": [
+     0.9241,
+     0.9661
+    ],
+    "iou30.precision": [
+     0.8805,
+     0.943
+    ],
+    "iou30.recall": [
+     0.8543,
+     0.9476
+    ],
+    "centre.AP": [
+     0.9268,
+     0.9674
+    ],
+    "centre.precision": [
+     0.8831,
+     0.9459
+    ],
+    "centre.recall": [
+     0.8585,
+     0.9496
+    ],
+    "iou50.AP": [
+     0.8854,
+     0.9479
+    ],
+    "iou50.precision": [
+     0.8554,
+     0.9157
+    ],
+    "iou50.recall": [
+     0.8192,
+     0.9274
+    ]
+   }
+  },
+  "lora_floor001": {
+   "tiles": 553,
+   "floor": 0.01,
+   "AP50": 0.9202,
+   "AP50:95": 0.5084,
+   "AP_small": 0.3314,
+   "rules": {
+    "iou30": {
+     "AP": 0.947,
+     "precision": 0.9166,
+     "recall": 0.907,
+     "tp": 780,
+     "fp": 71,
+     "fn": 80
+    },
+    "centre": {
+     "AP": 0.9483,
+     "precision": 0.9201,
+     "recall": 0.9105,
+     "tp": 783,
+     "fp": 68,
+     "fn": 77
+    },
+    "iou50": {
+     "AP": 0.9202,
+     "precision": 0.8872,
+     "recall": 0.8779,
+     "tp": 755,
+     "fp": 96,
+     "fn": 105
+    }
+   }
+  },
+  "ft_recomputed": {
+   "tiles": 553,
+   "floor": 0.05,
+   "AP50": 0.9017,
+   "AP50:95": 0.5018,
+   "AP_small": 0.3329,
+   "rules": {
+    "iou30": {
+     "AP": 0.9299,
+     "precision": 0.8954,
+     "recall": 0.886,
+     "tp": 762,
+     "fp": 89,
+     "fn": 98
+    },
+    "centre": {
+     "AP": 0.9306,
+     "precision": 0.8966,
+     "recall": 0.8872,
+     "tp": 763,
+     "fp": 88,
+     "fn": 97
+    },
+    "iou50": {
+     "AP": 0.9017,
+     "precision": 0.8672,
+     "recall": 0.8581,
+     "tp": 738,
+     "fp": 113,
+     "fn": 122
+    }
+   }
+  },
+  "zs_recomputed": {
+   "tiles": 553,
+   "floor": 0.05,
+   "AP50": 0.8567,
+   "AP50:95": 0.4695,
+   "AP_small": 0.283,
+   "rules": {
+    "iou30": {
+     "AP": 0.8876,
+     "precision": 0.8839,
+     "recall": 0.8233,
+     "tp": 708,
+     "fp": 93,
+     "fn": 152
+    },
+    "centre": {
+     "AP": 0.8885,
+     "precision": 0.8839,
+     "recall": 0.8233,
+     "tp": 708,
+     "fp": 93,
+     "fn": 152
+    },
+    "iou50": {
+     "AP": 0.8567,
+     "precision": 0.8602,
+     "recall": 0.8012,
+     "tp": 689,
+     "fp": 112,
+     "fn": 171
+    }
+   }
+  },
+  "diff_paired_vs_head": {
+   "AP50": {
+    "range": [
+     0.0028,
+     0.0347
+    ],
+    "share_above_0": 0.994
+   },
+   "AP50:95": {
+    "range": [
+     -0.0065,
+     0.0178
+    ],
+    "share_above_0": 0.8045
+   },
+   "iou30.AP": {
+    "range": [
+     0.0029,
+     0.0364
+    ],
+    "share_above_0": 0.9965
+   },
+   "iou30.recall": {
+    "range": [
+     -0.0025,
+     0.0497
+    ],
+    "share_above_0": 0.9425
+   },
+   "iou30.precision": {
+    "range": [
+     0.0001,
+     0.0409
+    ],
+    "share_above_0": 0.9775
+   },
+   "centre.AP": {
+    "range": [
+     0.0035,
+     0.0379
+    ],
+    "share_above_0": 0.997
+   },
+   "centre.recall": {
+    "range": [
+     -0.0023,
+     0.0541
+    ],
+    "share_above_0": 0.946
+   },
+   "centre.precision": {
+    "range": [
+     0.0015,
+     0.0441
+    ],
+    "share_above_0": 0.981
+   },
+   "iou50.AP": {
+    "range": [
+     0.0028,
+     0.0347
+    ],
+    "share_above_0": 0.994
+   },
+   "iou50.recall": {
+    "range": [
+     0.0,
+     0.0443
+    ],
+    "share_above_0": 0.973
+   },
+   "iou50.precision": {
+    "range": [
+     -0.0003,
+     0.0401
+    ],
+    "share_above_0": 0.9705
+   }
+  },
+  "diff_paired_vs_zs": {
+   "AP50": {
+    "range": [
+     0.0296,
+     0.0929
+    ],
+    "share_above_0": 1.0
+   },
+   "AP50:95": {
+    "range": [
+     0.0193,
+     0.0589
+    ],
+    "share_above_0": 1.0
+   },
+   "iou30.AP": {
+    "range": [
+     0.0283,
+     0.0881
+    ],
+    "share_above_0": 1.0
+   },
+   "iou30.recall": {
+    "range": [
+     0.0372,
+     0.1259
+    ],
+    "share_above_0": 0.998
+   },
+   "iou30.precision": {
+    "range": [
+     -0.0018,
+     0.0631
+    ],
+    "share_above_0": 0.96
+   },
+   "centre.AP": {
+    "range": [
+     0.0293,
+     0.0892
+    ],
+    "share_above_0": 1.0
+   },
+   "centre.recall": {
+    "range": [
+     0.0413,
+     0.129
+    ],
+    "share_above_0": 1.0
+   },
+   "centre.precision": {
+    "range": [
+     0.0049,
+     0.064
+    ],
+    "share_above_0": 1.0
+   },
+   "iou50.AP": {
+    "range": [
+     0.0296,
+     0.0929
+    ],
+    "share_above_0": 1.0
+   },
+   "iou50.recall": {
+    "range": [
+     0.0275,
+     0.12
+    ],
+    "share_above_0": 0.997
+   },
+   "iou50.precision": {
+    "range": [
+     -0.0126,
+     0.0601
+    ],
+    "share_above_0": 0.9035
+   }
+  },
+  "checks": {
+   "head_recomputed_matches_stored": true,
+   "zs_recomputed_matches_stored": true
+  },
+  "gate": {
+   "pre_registered": "docs/log.md, 2026-12-11",
+   "improvement_rule": "LoRA val AP50 above head-only's stored 0.9017 (4 decimals)",
+   "floor_rule": "LoRA val AP50 >= 0.857 (zero-shot) to be evaluated further",
+   "lora_AP50": 0.9198,
+   "improvement": true,
+   "above_floor": true,
+   "evaluate_further": true,
+   "caveat": "val also chose the best epoch, so this val AP50 is optimistic (as for head-only)"
+  }
+ }
+}
