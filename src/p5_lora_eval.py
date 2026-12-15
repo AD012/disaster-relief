@@ -9,6 +9,8 @@ bootstrap with 2000 resamples, seed 0), which in turn use evaluate.py / analyze.
     python src/p5_lora_eval.py --stage forget # HERIDAL / VisDrone 300-tile sets vs zero-shot and head-only
     python src/p5_lora_eval.py --stage test --confirm-test-once   # refuses unless run/val/calib/forget are done;
                                                                   # test scored once, never again
+    python src/p5_lora_eval.py --stage forget_ci   # grouped paired bootstrap of the forgetting differences
+                                                   # (existing caches; allowed after test, never reads test)
 
 Gate (pre-registered 2026-12-11, stated to 4 decimals):
   improvement:  LoRA val AP50 above head-only's stored val AP50 of 0.9017
@@ -28,7 +30,11 @@ from pathlib import Path
 
 import numpy as np
 
+import re
+from collections import defaultdict
+
 import p5_eval as P
+from analyze import FastAP
 from evaluate import iou, match_image
 from utils import git_info, under_root
 
@@ -258,12 +264,169 @@ def print_test(s, head):
                 f"{k} {pp[k]['found_any_box']}/{pp[k]['found_one_to_one']}" for k in ("zs", "ft", "lora")))
 
 
+def forget_groups(name, sp):
+    """Resampling units from the source file names. VisDrone: sequence (first field of the source image name).
+    HERIDAL: location code (e.g. VRD in train_VRD_0012_JPG...), the shoot site, so similar terrain stays together.
+    Both: also by source image (tiles of one photo), for comparison."""
+    out = {"source_image": defaultdict(list)}
+    main = "sequence" if name == "visdrone" else "location"
+    out[main] = defaultdict(list)
+    for im in sp.images:
+        stem = Path(im["source_image"]).stem
+        out["source_image"][stem].append(im["id"])
+        key = stem.split("_")[0] if name == "visdrone" else re.match(r"(?:train|test|val)_([A-Z]+)_", stem).group(1)
+        out[main][key].append(im["id"])
+    return main, out
+
+
+def stage_forget_ci(s):
+    """Paired bootstrap of LoRA - zero-shot and LoRA - head-only AP on HERIDAL / VisDrone, resampling whole groups
+    (same draws for all models; 2000 resamples, seed 0; AP by analyze.FastAP as in p5_eval's block bootstrap).
+    Supersedes the tile-level intervals in docs/log.md (tiles of one sequence/site are correlated)."""
+    if "forgetting" not in s:
+        raise SystemExit("run --stage forget first")
+    res = {}
+    for name in ("heridal", "visdrone"):
+        sps = {"lora": P.load_plain(LORA[name]), "ft": P.load_plain(P.FT[name]), "zs": P.load_plain(P.ZS[name])}
+        ids = [im["id"] for im in sps["lora"].images]
+        assert all([im["id"] for im in x.images] == ids for x in sps.values()), "different tiles"
+        fast = {k: FastAP(P.coco_gt(x), P.flat(x), ids) for k, x in sps.items()}
+        point = {k: f.ap(ids) for k, f in fast.items()}   # (AP50:95, AP50)
+        main, groups = forget_groups(name, sps["lora"])
+        res[name] = {"main_grouping": main, "point": {k: {"AP50": round(v[1], 4), "AP50:95": round(v[0], 4)} for k, v in point.items()}}
+        for g, members in groups.items():
+            keys = sorted(members)
+            rng = np.random.default_rng(P.SEED)
+            draws = defaultdict(list)
+            for _ in range(P.N_BOOT):
+                drawn = [i for k in rng.choice(keys, size=len(keys)) for i in members[k]]
+                a = {k: f.ap(drawn) for k, f in fast.items()}
+                for o in ("zs", "ft"):
+                    draws[f"AP50 LoRA-{o}"].append(a["lora"][1] - a[o][1])
+                    draws[f"AP50:95 LoRA-{o}"].append(a["lora"][0] - a[o][0])
+            res[name][g] = {"groups": len(keys), "diff": {}}
+            for k, v in draws.items():
+                m, o = k.split(" LoRA-")
+                i = 1 if m == "AP50" else 0
+                res[name][g]["diff"][k] = {"point": round(point["lora"][i] - point[o][i], 4), "range": P.pct(v),
+                                           "share_above_0": round(float(np.mean(np.array(v) > 0)), 4)}
+            for k, d in res[name][g]["diff"].items():
+                print(f"{name:8} by {g:12} ({len(keys):3} groups) {k:18} {d['point']:+.4f} {d['range']}  share > 0: {d['share_above_0']}")
+    s["forgetting_ci"] = {"method": "paired bootstrap of whole groups, 2000 resamples, seed 0, same draws for all models",
+                          "groupings": {"heridal": "location code from the file name (main); source image",
+                                        "visdrone": "sequence = first field of the file name (main); source image"},
+                          "supersedes": "tile-level intervals in docs/log.md (2026-12-15)", "git": git_info(), **res}
+
+
+def f3(v, r=None):
+    return P.f3(v, r)
+
+
+def doc_lines(lo, head):
+    """Markdown for docs/results-phase5.md: LoRA column values for Table 10 and the LoRA sections (called by p5_eval.write_doc)."""
+    t, v, hop, fg = lo["test"], lo["val"], head["test"]["operating"], lo["forgetting"]
+    col = {"SARD val AP50": f3(v["lora"]["AP50"], v["lora"]["ranges"]["AP50"]),
+           "SARD val AP50:95": f3(v["lora"]["AP50:95"], v["lora"]["ranges"]["AP50:95"]),
+           "SARD val AP small": f3(v["lora"]["AP_small"]),
+           "SARD test AP50": f3(t["lora"]["AP50"], t["lora"]["ranges"]["AP50"]),
+           "SARD test AP50:95": f3(t["lora"]["AP50:95"], t["lora"]["ranges"]["AP50:95"]),
+           "SARD test AP small": f3(t["lora"]["AP_small"])}
+    for c in ("iou30", "centre", "iou50"):
+        r = t["lora"]["rules"][c]
+        col[f"SARD test P / R at 0.3 ({P.RULES[c]})"] = f"{r['precision']:.3f} / {r['recall']:.3f}"
+    for var, lab in (("no_nms", "no NMS"), (f"nms{P.TAU:g}", f"NMS {P.TAU:g}")):
+        x = t["operating"][var]["0.90"]
+        col[f"crc-frame λ at 0.90 target ({lab})"] = f3(x["lambda"])
+        col[f"Test frame recall at 0.90 target ({lab})"] = f3(x["frame_recall"], x["ranges"]["frame_recall"])
+        col[f"Test false boxes/tile at 0.90 target ({lab})"] = f3(x["fp_per_tile"], x["ranges"]["fp_per_tile"])
+        col[f"Test frame recall, block 481-520 ({lab})"] = f3(x["per_block"]["481-520"]["frame_recall"])
+    for name, lab in (("heridal", "HERIDAL"), ("visdrone", "VisDrone")):
+        r = fg[name]["lora"]
+        col[f"{lab} 300 tiles AP50 / AP50:95"] = f"{r['AP50']:.3f} / {r['AP50:95']:.3f}"
+
+    L, F, Z = t["lora"], t["ft_recomputed"], t["zs_recomputed"]
+    run = lo["run"]
+
+    def d(key, m, a, b):
+        x = t[key][m]
+        return f"{a - b:+.4f} [{x['range'][0]:+.4f}, {x['range'][1]:+.4f}] | {x['share_above_0']:.2f}"
+
+    out = ["", "## LoRA + head (run after the head-only test results were known)", "",
+           f"Pre-registered in `docs/log.md` (2026-12-11) before training; generated by `src/p5_lora_eval.py` "
+           f"(`results/metrics/p5_lora_summary.json`). Model: `runs/p5_lora/export/best` (LoRA r {run['lora']['r']}, alpha "
+           f"{run['lora']['alpha']}, on 72 decoder modules, plus the same head), epoch {run['best']['epoch']} of {run['epochs_run']} "
+           f"(early stopping), training commit `{run['commit'][:7]}`, {run['params_trained']:,} trainable parameters "
+           f"(head-only: {run['params_head']:,}). Same harness, scorers, floors and bootstrap as head-only; λ and box margin "
+           "recalibrated on calib; test cached once and scored once. Val also chose the epoch, so val numbers are optimistic.", "",
+           "**Summary.** On SARD test, LoRA + head ≈ head-only: the AP difference is small and its interval spans 0. "
+           "Both clearly beat zero-shot. LoRA + head forgets less than head-only on VisDrone, but is still below zero-shot there. "
+           f"The val gate (LoRA {v['lora']['AP50']:.4f} > head-only 0.9017) passed; the val gain did not carry over clearly to test.", "",
+           "### Test: LoRA + head vs head-only (main comparison) and vs zero-shot", "",
+           "Paired block bootstrap (same 40-frame-block draws for both models, 2000 resamples). Δ = LoRA minus the other model.", "",
+           "| Comparison | Measure | Other model | LoRA + head | Δ [range] | Share of draws > 0 |", "|---|---|---|---|---|---|"]
+    for key, other, lab in (("diff_paired_vs_head", F, "**vs head-only (main)**"), ("diff_paired_vs_zs", Z, "vs zero-shot")):
+        for m, a, b in (("AP50", L["AP50"], other["AP50"]), ("AP50:95", L["AP50:95"], other["AP50:95"]),
+                        ("iou30.recall", L["rules"]["iou30"]["recall"], other["rules"]["iou30"]["recall"]),
+                        ("iou30.precision", L["rules"]["iou30"]["precision"], other["rules"]["iou30"]["precision"])):
+            name = {"iou30.recall": "Recall at 0.3 (IoU ≥ 0.3)", "iou30.precision": "Precision at 0.3 (IoU ≥ 0.3)"}.get(m, m)
+            out.append(f"| {lab} | {name} | {b:.4f} | {a:.4f} | {d(key, m, a, b)} |")
+    out += ["", "### Operating points on test (each model at its own calib-calibrated λ)", "",
+            "People found out of 619: *any* = some kept box with IoU ≥ 0.3 (the crc-frame rule); *1:1* = one-to-one IoU ≥ 0.3.", "",
+            "| NMS | Target | Model | λ | Box margin | Frame recall [range] | False boxes/tile [range] | Found (any / 1:1) |",
+            "|---|---|---|---|---|---|---|---|"]
+    for var, lab in (("no_nms", "none"), (f"nms{P.TAU:g}", f"{P.TAU:g}")):
+        for tg in ("0.90", "0.95"):
+            for k, name in (("zs", "zero-shot"), ("ft", "head-only"), ("lora", "LoRA + head")):
+                x = (t["operating"] if k == "lora" else hop[k])[var][tg]
+                pp = t["people"][var][tg][k]
+                out.append(f"| {lab} | {tg} | {name} | {x['lambda']:.4f} | {x['box_margin']:.3f} | "
+                           f"{f3(x['frame_recall'], x['ranges']['frame_recall'])} | {f3(x['fp_per_tile'], x['ranges']['fp_per_tile'])} | "
+                           f"{pp['found_any_box']} / {pp['found_one_to_one']} |")
+    e = t["error_breakdown"]
+    out += ["", "LoRA + head errors by cause at threshold 0.3, test (as the head-only table above):", "",
+            "| Matching | People found | False: loose | False: duplicate | False: background | False total | Missed: loose box overlaps | Missed: no box near | Missed total |",
+            "|---|---|---|---|---|---|---|---|---|"]
+    for r in ("iou50", "iou30"):
+        x = e[r]
+        out.append(f"| {P.RULES[r]} | {x['tp']} | {x['fp_loose']} | {x['fp_duplicate']} | {x['fp_background']} | {x['fp_total']} | "
+                   f"{x['fn_loose_box_overlaps']} | {x['fn_no_box_near']} | {x['fn_total']} |")
+    ci = lo.get("forgetting_ci")
+    out += ["", "### Forgetting check, three models (300-tile sets, floor 0.05)", ""]
+    if ci:
+        out += [f"Δ = LoRA minus the other model; ranges from a paired bootstrap of whole groups ({ci['groupings']['heridal']} for "
+                f"HERIDAL; {ci['groupings']['visdrone']} for VisDrone), same draws for all models, 2000 resamples.", ""]
+    out += ["| Set | AP50 zero-shot | AP50 head-only | AP50 LoRA + head | Resampled by | Δ vs zero-shot [range] | Δ vs head-only [range] |",
+            "|---|---|---|---|---|---|---|"]
+    for name, lab in (("heridal", "HERIDAL"), ("visdrone", "VisDrone")):
+        r = fg[name]
+        aps = f"{r['zs_stored']['AP50']:.3f} | {r['ft_stored']['AP50']:.3f} | {r['lora']['AP50']:.3f}"
+        if not ci:
+            out.append(f"| {lab} | {aps} | n/a | {r['lora']['AP50'] - r['zs_stored']['AP50']:+.3f} | "
+                       f"{r['lora']['AP50'] - r['ft_stored']['AP50']:+.3f} |")
+            continue
+        main = ci[name]["main_grouping"]
+        for gname in (main, "source_image"):
+            g = ci[name][gname]
+            cell = lambda x: f"{x['point']:+.3f} [{x['range'][0]:+.3f}, {x['range'][1]:+.3f}]"
+            label = f"{gname.replace('_', ' ')} ({g['groups']})"
+            out.append(f"| {lab} | {aps} | {label} | {cell(g['diff']['AP50 LoRA-zs'])} | {cell(g['diff']['AP50 LoRA-ft'])} |")
+    if ci:
+        out += ["", "HERIDAL has only 14 location codes of very uneven size, so its location-level ranges are coarse; the "
+                "source-image ranges (119 photos) are shown beside them. VisDrone's 53 sequences are the main unit there. "
+                "These supersede the tile-level ranges first written in `docs/log.md`."]
+    return col, out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", required=True, choices=["run", "val", "calib", "forget", "test"])
+    ap.add_argument("--stage", required=True, choices=["run", "val", "calib", "forget", "test", "forget_ci"])
     ap.add_argument("--confirm-test-once", action="store_true")
     a = ap.parse_args()
     s = read()
+    if a.stage == "forget_ci":   # reads only HERIDAL / VisDrone caches, so it is allowed after test
+        stage_forget_ci(s)
+        write(s)
+        return
     if "test_used" in s and a.stage != "test":
         raise SystemExit("test already scored; earlier stages are frozen and not re-run")
     if a.stage == "test":

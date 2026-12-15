@@ -10,7 +10,7 @@ The main dataset is SARD (Search and Rescue Image Dataset for Person Detection).
 
 ## Project status
 
-All phases are complete. LoRA + head fine-tuning was implemented and dry-run tested but **not run** (out of time); head-only is the fine-tuned result.
+All phases are complete. Head-only fine-tuning is the Phase 5 result. LoRA + head was run afterwards (trained 2026-12-14, scored 2026-12-15), after the head-only test results were known, with its gate and evaluation pre-registered in `docs/log.md`. On SARD test it is about equal to head-only; both beat zero-shot.
 
 | Phase | Goal | Status | Tag | Branch |
 |---|---|---|---|---|
@@ -19,7 +19,7 @@ All phases are complete. LoRA + head fine-tuning was implemented and dry-run tes
 | 2 | Zero-shot baseline, evaluation tooling, out-of-domain check | Done | `phase2-complete` | `phase2-baseline`, `phase2-extras` |
 | 3 | Conformal recall control (crc-frame, worst-block, NMS variant) | Done | `phase3-complete` | `phase3-conformal` |
 | 4 | Proof-of-concept streaming pipeline (replay of test blocks) | Done | `phase4-poc` | `phase4-poc` |
-| 5 | Head-only fine-tuning on the cluster, re-calibration, test once | Done (LoRA + head: not run) | `phase5-complete` | `phase5-hpc` |
+| 5 | Head-only fine-tuning on the cluster, re-calibration, test once | Done (LoRA + head: run after the tag, ≈ head-only on test) | `phase5-complete` | `phase5-hpc` |
 
 ### Tags
 
@@ -259,40 +259,45 @@ The replay runs frames through detect → NMS → threshold → box margin, at `
 
 *Replay at `crc-frame` + NMS, target 0.90 (λ = 0.250, m = 0.304). Rows: best frame of the easy block; most false boxes in 1321–1360; most missed people in 481–520, shown as is; best frame of 481–520. Cyan boxes are the kept boxes grown by m.*
 
-### Phase 5: head-only fine-tuning (Table 10)
+### Phase 5: head-only and LoRA + head fine-tuning (Table 10)
 
-- **What was trained:** the box MLP and the text projection (329,476 parameters).
-- **Training:** an RTX 3090 on the cluster, bf16, batch 2 × gradient accumulation 4. The best epoch (24 of 29, early stopping) was chosen on val AP50.
-- **Evaluation:** on the Mac with the frozen harness. λ was re-calibrated on calib, and test was scored once.
+- **What was trained:**
+  - **Head-only:** the box MLP and the text projection, 329,476 trainable parameters.
+  - **LoRA + head:** the same head plus LoRA adapters (r 8, alpha 16) on 72 decoder modules, 796,420 trainable parameters in total.
+- **Training:** an RTX 3090 on the cluster, bf16, batch 2 × gradient accumulation 4. The best epoch was chosen on val AP50, so val numbers are optimistic: 24 of 29 for head-only, 9 of 14 for LoRA + head (both early stopping).
+- **Evaluation:** on the Mac with the frozen harness. λ was re-calibrated on calib for each model, and test was scored once per model.
+- **LoRA timing:** LoRA + head was run after the head-only test results were known. Its gate (val AP50 above head-only's 0.9017) and evaluation were fixed in `docs/log.md` before training.
 
 | Measure | Zero-shot | Head-only | LoRA + head |
 |---|---|---|---|
-| SARD val AP50 (gate: > 0.857) | 0.857 | 0.902 | not run (time) |
-| SARD test AP50 | 0.753 [0.678, 0.835] | 0.817 [0.763, 0.877] | not run (time) |
-| Test false boxes per tile, 0.90 target (no NMS) | 0.456 | 0.084 | not run (time) |
-| Test frame recall, 0.90 target (no NMS) | 0.861 | 0.828 | not run (time) |
-| HERIDAL AP50 (300 tiles) | 0.872 | 0.879 | not run (time) |
-| VisDrone AP50 (300 tiles) | 0.542 | 0.457 | not run (time) |
+| SARD val AP50 (gate: > 0.857; LoRA: > 0.9017) | 0.857 | 0.902 | 0.920 |
+| SARD test AP50 | 0.753 [0.678, 0.835] | 0.817 [0.763, 0.877] | 0.823 [0.773, 0.875] |
+| Test false boxes per tile, 0.90 target (no NMS) | 0.456 | 0.084 | 0.097 |
+| Test frame recall, 0.90 target (no NMS) | 0.861 | 0.828 | 0.824 |
+| HERIDAL AP50 (300 tiles) | 0.872 | 0.879 | 0.892 |
+| VisDrone AP50 (300 tiles) | 0.542 | 0.457 | 0.492 |
 
 More scores (same evaluation; full tables in [`docs/results-phase5.md`](docs/results-phase5.md)):
 
-| Measure | Zero-shot | Head-only |
-|---|---|---|
-| SARD val AP50:95 | 0.470 | 0.502 |
-| SARD test AP50:95 | 0.413 | 0.454 |
-| SARD test AP small | 0.092 | 0.143 |
-| SARD test precision / recall @ 0.3 (IoU ≥ 0.5) | 0.722 / 0.706 | 0.793 / 0.775 |
-| λ at the 0.90 target (calibrated on calib) | 0.250 | 0.343 |
-| Test false boxes per tile, 0.90 target, NMS 0.3 | 0.219 | 0.050 |
-| Test frame recall, 0.90 target, NMS 0.3 | 0.856 | 0.827 |
-| HERIDAL AP50:95 | 0.520 | 0.531 |
-| VisDrone AP50:95 | 0.237 | 0.185 |
+| Measure | Zero-shot | Head-only | LoRA + head |
+|---|---|---|---|
+| SARD val AP50:95 | 0.470 | 0.502 | 0.507 |
+| SARD test AP50:95 | 0.413 | 0.454 | 0.460 |
+| SARD test AP small | 0.092 | 0.143 | 0.152 |
+| SARD test precision / recall @ 0.3 (IoU ≥ 0.5) | 0.722 / 0.706 | 0.793 / 0.775 | 0.771 / 0.788 |
+| λ at the 0.90 target (calibrated on calib) | 0.250 | 0.343 | 0.355 |
+| Test false boxes per tile, 0.90 target, NMS 0.3 | 0.219 | 0.050 | 0.065 |
+| Test frame recall, 0.90 target, NMS 0.3 | 0.856 | 0.827 | 0.829 |
+| HERIDAL AP50:95 | 0.520 | 0.531 | 0.530 |
+| VisDrone AP50:95 | 0.237 | 0.185 | 0.195 |
 
 What these results show:
 - **Better detector.** AP rises by about the same amount under IoU ≥ 0.3, centre-in-box and IoU ≥ 0.5 matching. So the gain is not mainly tighter boxes. On test at 0.3, background false boxes drop from 60 to 26, and people with no box near them from 133 to 95. Loose boxes only drop from 84 to 71.
 - **Far fewer false boxes at a calibrated threshold:** about 5× fewer at the 0.90 target.
 - **The test shortfall is larger:** 0.828 against the 0.90 target, compared with 0.861 for zero-shot. Block 481–520 is still the weakest (0.688).
 - **Forgetting on VisDrone** (urban scenes): AP50 drops by 0.085. HERIDAL, which is close to SARD, improves slightly.
+- **LoRA + head ≈ head-only on SARD test.** Paired block bootstrap on the same test images: AP50 +0.006 [−0.013, +0.023]; recall at 0.3 +0.021 [+0.002, +0.033], precision −0.017 [−0.050, +0.025]. Its val gain (+0.018) did not carry over clearly. At the calibrated targets the two models find almost the same people (0.90: 493 vs 490 of 619).
+- **LoRA + head forgets less on VisDrone:** AP50 0.492 vs 0.457 for head-only, +0.035 [+0.021, +0.048] by sequence. It is still below zero-shot (0.542). HERIDAL: 0.892, above both.
 
 ![Training curve](results/figures/p5-training-curve.png)
 
@@ -302,9 +307,9 @@ What these results show:
 
 *The same three test frames as the Phase 4 sheet (picked before fine-tuning), each model at its own threshold for the 0.90 target (0.250 vs 0.343, no NMS). Head-only drops the background false boxes in the grass but still misses the people in forest shadow. This re-uses the saved test detections and is descriptive.*
 
-![Recall vs false boxes, zero-shot vs head-only](results/figures/p5-recall-vs-fp.png)
+![Recall vs false boxes, zero-shot vs head-only vs LoRA + head](results/figures/p5-recall-vs-fp.png)
 
-*Frame recall against false boxes per tile. Dashed lines are zero-shot and solid lines head-only; squares and circles mark each model's calibrated λ per target. Head-only gives more recall for the same false boxes, but its λ under-covers more on test.*
+*Frame recall against false boxes per tile. Dashed lines are zero-shot, solid lines head-only and dotted lines LoRA + head; squares, circles and triangles mark each model's calibrated λ per target. Both fine-tuned models give more recall for the same false boxes, but their λ under-covers more on test. On test the LoRA + head and head-only curves almost coincide.*
 
 **Errors by cause at score 0.3 on test** (one-to-one matching at IoU ≥ 0.5, the Phase 2 rule):
 

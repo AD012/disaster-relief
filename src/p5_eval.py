@@ -29,6 +29,7 @@ from evaluate import coco_stats, iou, match_image
 from utils import git_info, under_root
 
 SUMMARY = Path("results/metrics/p5_head_summary.json")
+LORA_SUMMARY = Path("results/metrics/p5_lora_summary.json")   # read only by write_doc (LoRA column and sections)
 DOC = Path("docs/results-phase5.md")
 FT = {"val": "results/p5-head-val-f001", "calib": "results/p5-head-calib-f001", "test": "results/p5-head-test-f001",
       "heridal": "results/p5-head-heridal", "visdrone": "results/p5-head-visdrone"}
@@ -472,8 +473,17 @@ def write_doc(s):
          "## Table 10: zero-shot vs head-only", "",
          "| Measure | Zero-shot | Head-only | LoRA + head |", "|---|---|---|---|"]
 
+    lora_col, lora_sections = {}, []
+    if LORA_SUMMARY.exists():   # LoRA + head results (src/p5_lora_eval.py), if that model has been scored on test
+        lora = json.loads(LORA_SUMMARY.read_text())
+        if "test" in lora:
+            from p5_lora_eval import doc_lines
+            lora_col, lora_sections = doc_lines(lora, s)
+            L[0] = "# Phase 5 results: zero-shot, head-only and LoRA + head"
+            L[-4] = "## Table 10: zero-shot vs head-only vs LoRA + head"
+
     def row(name, z, f):
-        L.append(f"| {name} | {z} | {f} | not run (time) |")
+        L.append(f"| {name} | {z} | {f} | {lora_col.get(name, 'not run (time)')} |")
 
     row("SARD val AP50", f3(v["zs"]["AP50"], v["zs"]["ranges"]["AP50"]), f3(v["ft"]["AP50"], v["ft"]["ranges"]["AP50"]))
     row("SARD val AP50:95", f3(v["zs"]["AP50:95"], v["zs"]["ranges"]["AP50:95"]), f3(v["ft"]["AP50:95"], v["ft"]["ranges"]["AP50:95"]))
@@ -542,6 +552,7 @@ def write_doc(s):
         r = fg[name]
         L.append(f"| {lab} | {r['zs']['AP50']:.3f} | {r['ft']['AP50']:.3f} | {r['zs']['AP50:95']:.3f} | {r['ft']['AP50:95']:.3f} | "
                  f"{r['zs_pr_at_0.3']['precision']:.2f} / {r['zs_pr_at_0.3']['recall']:.2f} | {r['ft_pr_at_0.3']['precision']:.2f} / {r['ft_pr_at_0.3']['recall']:.2f} |")
+    L += lora_sections
     DOC.write_text("\n".join(L) + "\n")
 
 

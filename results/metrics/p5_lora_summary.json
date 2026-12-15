@@ -2375,5 +2375,200 @@
     "tiles": 539
    }
   }
+ },
+ "forgetting_ci": {
+  "method": "paired bootstrap of whole groups, 2000 resamples, seed 0, same draws for all models",
+  "groupings": {
+   "heridal": "location code from the file name (main); source image",
+   "visdrone": "sequence = first field of the file name (main); source image"
+  },
+  "supersedes": "tile-level intervals in docs/log.md (2026-12-15)",
+  "git": {
+   "commit": "16a6d8b75bd9ad32d156f41bfc7f6cb1f965faf6",
+   "branch": "main",
+   "dirty": true
+  },
+  "heridal": {
+   "main_grouping": "location",
+   "point": {
+    "lora": {
+     "AP50": 0.8918,
+     "AP50:95": 0.5303
+    },
+    "ft": {
+     "AP50": 0.8792,
+     "AP50:95": 0.5315
+    },
+    "zs": {
+     "AP50": 0.8716,
+     "AP50:95": 0.5196
+    }
+   },
+   "source_image": {
+    "groups": 119,
+    "diff": {
+     "AP50 LoRA-zs": {
+      "point": 0.0202,
+      "range": [
+       0.0008,
+       0.0383
+      ],
+      "share_above_0": 0.9765
+     },
+     "AP50:95 LoRA-zs": {
+      "point": 0.0107,
+      "range": [
+       -0.0038,
+       0.0243
+      ],
+      "share_above_0": 0.9275
+     },
+     "AP50 LoRA-ft": {
+      "point": 0.0126,
+      "range": [
+       -0.003,
+       0.0267
+      ],
+      "share_above_0": 0.939
+     },
+     "AP50:95 LoRA-ft": {
+      "point": -0.0012,
+      "range": [
+       -0.0149,
+       0.011
+      ],
+      "share_above_0": 0.417
+     }
+    }
+   },
+   "location": {
+    "groups": 14,
+    "diff": {
+     "AP50 LoRA-zs": {
+      "point": 0.0202,
+      "range": [
+       0.0047,
+       0.055
+      ],
+      "share_above_0": 1.0
+     },
+     "AP50:95 LoRA-zs": {
+      "point": 0.0107,
+      "range": [
+       -0.0002,
+       0.0319
+      ],
+      "share_above_0": 0.9735
+     },
+     "AP50 LoRA-ft": {
+      "point": 0.0126,
+      "range": [
+       0.0019,
+       0.0376
+      ],
+      "share_above_0": 0.9875
+     },
+     "AP50:95 LoRA-ft": {
+      "point": -0.0012,
+      "range": [
+       -0.0065,
+       0.0129
+      ],
+      "share_above_0": 0.3355
+     }
+    }
+   }
+  },
+  "visdrone": {
+   "main_grouping": "sequence",
+   "point": {
+    "lora": {
+     "AP50": 0.4919,
+     "AP50:95": 0.1954
+    },
+    "ft": {
+     "AP50": 0.4568,
+     "AP50:95": 0.1847
+    },
+    "zs": {
+     "AP50": 0.5418,
+     "AP50:95": 0.2366
+    }
+   },
+   "source_image": {
+    "groups": 224,
+    "diff": {
+     "AP50 LoRA-zs": {
+      "point": -0.0499,
+      "range": [
+       -0.0661,
+       -0.0352
+      ],
+      "share_above_0": 0.0
+     },
+     "AP50:95 LoRA-zs": {
+      "point": -0.0412,
+      "range": [
+       -0.0484,
+       -0.0333
+      ],
+      "share_above_0": 0.0
+     },
+     "AP50 LoRA-ft": {
+      "point": 0.0352,
+      "range": [
+       0.0235,
+       0.0459
+      ],
+      "share_above_0": 1.0
+     },
+     "AP50:95 LoRA-ft": {
+      "point": 0.0107,
+      "range": [
+       0.0064,
+       0.0155
+      ],
+      "share_above_0": 1.0
+     }
+    }
+   },
+   "sequence": {
+    "groups": 53,
+    "diff": {
+     "AP50 LoRA-zs": {
+      "point": -0.0499,
+      "range": [
+       -0.0727,
+       -0.0349
+      ],
+      "share_above_0": 0.0
+     },
+     "AP50:95 LoRA-zs": {
+      "point": -0.0412,
+      "range": [
+       -0.0496,
+       -0.0347
+      ],
+      "share_above_0": 0.0
+     },
+     "AP50 LoRA-ft": {
+      "point": 0.0352,
+      "range": [
+       0.0215,
+       0.0477
+      ],
+      "share_above_0": 1.0
+     },
+     "AP50:95 LoRA-ft": {
+      "point": 0.0107,
+      "range": [
+       0.0062,
+       0.0155
+      ],
+      "share_above_0": 1.0
+     }
+    }
+   }
+  }
  }
 }

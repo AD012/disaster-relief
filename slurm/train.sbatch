@@ -4,7 +4,7 @@
 # Submit FROM $DR_ROOT/repo (the log path below is relative to the submit dir):
 #   cd $DR_ROOT/repo && sbatch slurm/train.sbatch configs/p5_head.yaml
 #   cd $DR_ROOT/repo && sbatch slurm/train.sbatch configs/p5_lora.yaml
-# Phase 5 ran p5_head only (job 4223638); p5_lora was NOT run. Details: docs/HPC.md, "What ran".
+# Phase 5 ran p5_head (job 4223638); p5_lora ran later (job 4303692, 2026-12-14). Details: docs/HPC.md, "What ran".
 #SBATCH --job-name=p5-train
 #SBATCH --partition=gpu-preempt
 #SBATCH --gres=gpu:nvidia_geforce_rtx_3090:1

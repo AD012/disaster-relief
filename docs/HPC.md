@@ -1,29 +1,34 @@
 # HPC (Phase 5)
 
 Training code: `src/train.py`, configs `configs/p5_head.yaml` and `configs/p5_lora.yaml`, jobs in `slurm/`.
-Phase 5 is finished. Only `p5_head` was trained; `p5_lora` was **not run** (out of time). See [What ran](#what-ran).
+Phase 5 is finished with `p5_head`. `p5_lora` (LoRA + head) was trained afterwards, on 2026-12-14, after the head-only test results were known; its plan was pre-registered in `docs/log.md`. See [What ran](#what-ran).
 
 ## What ran
 
-Facts from `logs/`, `runs/p5_head/run.json` and `sacct`.
+Facts from `logs/`, `runs/p5_head/run.json`, `runs/p5_lora/run.json` and `sacct`.
 
 | Job | ID | Node | Result |
 |---|---|---|---|
 | `p5-smoke` (1st) | 4223456 | g-02-05 | Failed at the data check: the data had been copied without the `raw/` level (see [Data layout](#data-layout)). Fixed by hand on the cluster. |
 | `p5-smoke` (2nd) | 4223590 | g-01-02 | `SMOKE PASSED`: layout, GPU, versions, data, adapter tests, and both dry runs (head and LoRA). `sacct`: COMPLETED, exit 0:0, elapsed 00:12:34, 0 restarts. The saved log is partial because the earlier failed attempts also wrote to `logs/`; it was not a restart. |
 | `p5-train` (`configs/p5_head.yaml`) | 4223638 | g-01-03 | Done. The log shows `restart 0`, and `run.json` records no resumes, so the job was not requeued. Training ran from 2026-11-26 00:07 to 04:36 UTC (4 h 29 min). `sacct`: COMPLETED, exit 0:0, elapsed 04:30:32, 0 restarts. |
+| `p5-train` (`configs/p5_lora.yaml`, 1st) | 4301693 | — | Cancelled: a typo produced a wrong config path (`configs/p5_lora.yamlsqueue`). No training ran. |
+| — | 4301631 | *pending* | FAILED in the same period; what it was: `sacct` *pending*. |
+| `p5-train` (`configs/p5_lora.yaml`) | 4303692 | *pending* | Done at commit `f82d3bd` (clean). `run.json` records no resumes. Training ran from 2026-12-14 17:12 to 19:26 UTC. `sacct` (elapsed, node, restarts): *pending*. |
 
 - **GPU:** NVIDIA GeForce RTX 3090 (24 GB), driver 580.173.02, CUDA 13.0.
 - **Training settings:** bf16, batch 2 × gradient accumulation 4 (effective batch 8), 4 data workers.
 - **Timing:** about 9.2 min per epoch (median 554 s): about 0.14 s per training tile, plus the full-val eval each epoch.
 - **Stopping:** early stopping after epoch 29 (patience 5, min_delta 0.002). Best epoch 24: internal val AP50 0.9036.
+- **LoRA + head:** about 9.5 min per epoch (median 571 s). 15 epochs logged (0–14; epoch 0 is the untrained model), early stopping after epoch 14. Best epoch 9: internal val AP50 0.9188. Epoch-0 val AP50 0.8581.
+- **Checksums:** `runs/p5_lora/` was checked on the Mac against the cluster's `sha256` list (14 files, all match), kept as `results/p5_lora.sha256`.
 - **Walltimes requested:** `train.sbatch` 0-08:00:00, `smoke.sbatch` 0-00:30:00. `--mem` 32G (train) and 16G (smoke) were enough.
 - **Versions:**
   - Training on the cluster: Python 3.11.18, `torch 2.6.0+cu124`, `transformers 5.24.1`, `peft 0.22.0` (from `run.json`).
   - Evaluation on the Mac: `transformers 5.22.1`, `peft 0.21.2` (`requirements.lock.txt`), with torch on MPS in fp32.
   - The difference does not affect results. The cluster's epoch-0 val AP50 (untrained model, same weights as zero-shot) was 0.858, reproducing the zero-shot 0.857. The fine-tuned head re-scored on the Mac gives val AP50 0.902, against 0.9036 in the cluster's internal eval.
 - **Outputs:**
-  - Brought back to the Mac: `runs/p5_head/` (export, `log.csv`, `run.json`) and `logs/`.
+  - Brought back to the Mac: `runs/p5_head/` and `runs/p5_lora/` (export, `checkpoints/last.pt`, `log.csv`, `run.json`) and `logs/`.
   - Not copied back: `results/metrics/p5-head-train.json`, which `train.py` writes inside the cluster checkout.
 
 ## Known
@@ -156,8 +161,8 @@ Not needed for this project, so left unconfirmed:
 
 ## Running
 
-- `cd $DR_ROOT/repo && sbatch slurm/train.sbatch configs/p5_head.yaml`. This is the only training run made.
-  - `configs/p5_lora.yaml` would run the same way, but it was **not run**.
+- `cd $DR_ROOT/repo && sbatch slurm/train.sbatch configs/p5_head.yaml` (job 4223638).
+  - `configs/p5_lora.yaml` runs the same way (job 4303692, output `$DR_ROOT/runs/p5_lora`).
 - Output in `$DR_ROOT/runs/<config>/`; the Slurm log goes to `$DR_ROOT/logs/p5-train-<jobid>.out`:
   - `checkpoints/last.pt`: full training state, written every epoch and on preemption.
   - `export/best/`, `export/last/`: weights for the detector.
@@ -173,12 +178,13 @@ Not needed for this project, so left unconfirmed:
 
 - **Adapter path:** `src/detector.py`, `Detector(adapter=...)`, set from `configs/poc.yaml` under `detector.adapter`.
   - **Head mode:** `export/best/head.pt`, a state dict loaded with `strict=False`. **Tested** (`tests/test_adapter.py`): untrained weights give identical detections, and perturbed weights change them.
-  - **LoRA mode:** `export/best/`, a PEFT directory (`adapter_config.json` + LoRA weights) with `head.pt` alongside. **Not trained.** Only the untrained adapter (`tests/test_adapter.py`) and the dry runs (on the Mac and in smoke job 4223590) were tested. No trained LoRA weights exist.
+  - **LoRA mode:** `export/best/`, a PEFT directory (`adapter_config.json` + LoRA weights) with `head.pt` alongside. **Tested** (`tests/test_adapter.py`, `tests/test_lora_roundtrip.py`): detections before export equal detections after reloading through the hook. Trained in job 4303692 (best epoch 9); evaluated with `src/p5_detect.py` + `src/p5_lora_eval.py`.
   - The hook needs a small compatibility shim for PEFT 0.21 with transformers 5.22 (`peft_compat` in `src/detector.py`).
   - Only the head and LoRA weights are saved. The frozen base model is reloaded from `IDEA-Research/grounding-dino-tiny`.
 - **What is trained:**
   - **Head:** the box MLP, one set of weights shared by all 6 decoder levels, plus the text projection. 329,476 parameters. The class head itself has no parameters: it is a dot product between image and text features.
-  - **LoRA (not run):** r = 8 on the decoder attention and FFN layers, an extra 466,944 parameters.
+  - **LoRA:** r = 8, alpha 16, dropout 0.05 on 72 decoder modules (self-attention, text cross-attention, image cross-attention value/output projections, FFN), an extra 466,944 parameters.
+  - **Trainable in total:** head-only 329,476; LoRA + head 796,420.
   - **Encoder losses:** off, because the checkpoint's encoder class logits are unscaled.
   - **Frozen modules** stay in eval mode, with no dropout.
 - **The three config switches** (in `configs/poc.yaml`, under `operating_point`):

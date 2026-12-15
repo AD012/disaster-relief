@@ -2,12 +2,14 @@
 
     python src/p5_figure.py
 
-(a) Frame recall (found: IoU >= 0.3) vs false boxes per tile, val and test, zero-shot vs head-only, in the
+(a) Frame recall (found: IoU >= 0.3) vs false boxes per tile, val and test, zero-shot vs head-only (and LoRA + head
+    when results/metrics/p5_lora_summary.json holds its test scoring; markers from that file's frozen calib λ), in the
     style of the Phase 3 figure (conformal.plot). Curves use the same lambda grid for all four caches, starting
     at 0.05 (the zero-shot test floor). Dots: the calib-calibrated crc-frame lambda for each target, read from
     the frozen record in results/metrics/p5_head_summary.json (zero-shot lambdas recomputed from the zero-shot calib cache).
 (b) Target vs achieved table for head-only (no NMS), lambdas from calib.
-Writes results/figures/p5-recall-vs-fp.png, results/metrics/p5_head_curves.json and a section of docs/results-phase5.md.
+Writes results/figures/p5-recall-vs-fp.png, results/metrics/p5_head_curves.json (rewritten only if its curves change),
+results/metrics/p5_lora_curves.json (with LoRA) and a section of docs/results-phase5.md.
 """
 import json
 from pathlib import Path
@@ -15,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from conformal import CRITERIA, TARGETS, curve, person_found_scores
-from p5_eval import DOC, FT, SUMMARY, ZS, load
+from p5_eval import DOC, FT, LORA_SUMMARY, SUMMARY, ZS, load
 from utils import git_info
 
 MARK = "## Target vs achieved, head-only (descriptive)"
@@ -27,7 +29,8 @@ def plot(curves, marks, out):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     colours = {"val": "#2a78d6", "test": "#eb6834"}  # categorical slots 1-2, as Figure 5
-    styles = {"zs": ("--", "zero-shot"), "ft": ("-", "head-only")}
+    styles = {"zs": ("--", "zero-shot"), "ft": ("-", "head-only"), "lora": (":", "LoRA + head")}
+    marker = {"zs": ("s", 7), "ft": ("o", 8), "lora": ("^", 8)}
     ink, ink2, surface = "#0b0b0b", "#52514e", "#fcfcfb"
     fig, ax = plt.subplots(figsize=(7.5, 4.8), facecolor=surface)
     ax.set_facecolor(surface)
@@ -36,9 +39,9 @@ def plot(curves, marks, out):
         ax.plot([p["fp_per_tile"] for p in pts], [p["frame_recall"] for p in pts], ls, color=colours[split], lw=2,
                 label=f"SARD {split}, {lab}")
         for m in marks[(model, split)]:
-            ax.plot(m["fp_per_tile"], m["frame_recall"], "o" if model == "ft" else "s", ms=8 if model == "ft" else 7,
-                    color=colours[split], mfc=colours[split] if model == "ft" else surface, mec=colours[split] if model == "zs" else surface,
-                    mew=2, zorder=3)
+            ax.plot(m["fp_per_tile"], m["frame_recall"], marker[model][0], ms=marker[model][1],
+                    color=colours[split], mfc=surface if model == "zs" else colours[split],
+                    mec=colours[split] if model == "zs" else surface, mew=2, zorder=3)
             if model == "ft":
                 ax.annotate(f"{m['target']:.2f}", (m["fp_per_tile"], m["frame_recall"]), textcoords="offset points",
                             xytext=(-30, 6) if split == "val" else (8, -14), fontsize=8, color=ink2)
@@ -50,8 +53,12 @@ def plot(curves, marks, out):
     ax.set_xticklabels(["0", "0.05", "0.1", "0.5", "1", "2", "5", "10"])
     ax.set_xlabel("False boxes per tile (symmetric log scale)", color=ink2)
     ax.set_ylabel("Frame-averaged recall (found: IoU ≥ 0.3)", color=ink2)
-    ax.set_title("Recall vs false boxes, zero-shot vs head-only (crc-frame, no NMS)\n"
-                 "Markers: calib-calibrated λ per target (circles head-only, labelled; squares zero-shot)",
+    lora = any(m == "lora" for m, _ in curves)
+    ax.set_title(("Recall vs false boxes, zero-shot vs head-only vs LoRA + head (crc-frame, no NMS)\n" if lora else
+                  "Recall vs false boxes, zero-shot vs head-only (crc-frame, no NMS)\n") +
+                 ("Markers: calib-calibrated λ per target\n"
+                  "(circles head-only, labelled; squares zero-shot; triangles LoRA + head)" if lora else
+                  "Markers: calib-calibrated λ per target (circles head-only, labelled; squares zero-shot)"),
                  fontsize=10, color=ink, loc="left")
     ax.tick_params(colors=ink2)
     for side in ("top", "right"):
@@ -77,11 +84,27 @@ def main():
             src = cal[model]["no_nms"] if split == "val" else op[model]["no_nms"]
             marks[(model, split)] = [{"target": float(t), "lambda": src[t]["lambda"], "frame_recall": src[t]["frame_recall"],
                                       "fp_per_tile": src[t]["fp_per_tile"]} for t in src]
+    head_out = Path("results/metrics/p5_head_curves.json")
+    head_rec = json.loads(json.dumps({"curves": {f"{m}/{sp}": v for (m, sp), v in curves.items()},
+                                      "marks": {f"{m}/{sp}": v for (m, sp), v in marks.items()}}, default=float))
+    old = json.loads(head_out.read_text()) if head_out.exists() else {}
+    if {k: old.get(k) for k in ("curves", "marks")} != head_rec:   # unchanged curves: keep the file (and its git record)
+        head_out.write_text(json.dumps({"git": git_info(), "grid": [float(g) for g in GRID],
+                                        "note": "descriptive reuse of already-scored test detections", **head_rec}, indent=1, default=float))
+    lo = json.loads(LORA_SUMMARY.read_text()) if LORA_SUMMARY.exists() else {}
+    if "test" in lo:
+        from p5_lora_eval import LORA
+        for split in ("val", "test"):
+            sp = load(LORA[split])
+            curves[("lora", split)] = curve(sp, {"iou30": person_found_scores(sp, "iou30")}, GRID)
+            src = lo["calibration"]["lora"]["no_nms"] if split == "val" else lo["test"]["operating"]["no_nms"]
+            marks[("lora", split)] = [{"target": float(t), "lambda": src[t]["lambda"], "frame_recall": src[t]["frame_recall"],
+                                       "fp_per_tile": src[t]["fp_per_tile"]} for t in src]
+        Path("results/metrics/p5_lora_curves.json").write_text(json.dumps(
+            {"git": git_info(), "grid": [float(g) for g in GRID], "note": "descriptive reuse of already-scored test detections",
+             "curves": {f"lora/{sp}": curves[("lora", sp)] for sp in ("val", "test")},
+             "marks": {f"lora/{sp}": marks[("lora", sp)] for sp in ("val", "test")}}, indent=1, default=float))
     plot(curves, marks, Path("results/figures/p5-recall-vs-fp.png"))
-    Path("results/metrics/p5_head_curves.json").write_text(json.dumps(
-        {"git": git_info(), "grid": [float(g) for g in GRID], "note": "descriptive reuse of already-scored test detections",
-         "curves": {f"{m}/{sp}": v for (m, sp), v in curves.items()},
-         "marks": {f"{m}/{sp}": v for (m, sp), v in marks.items()}}, indent=1, default=float))
 
     f = lambda v, r=None: f"{v:.3f} [{r[0]:.3f}, {r[1]:.3f}]" if r else f"{v:.3f}"
     L = [MARK, "",
