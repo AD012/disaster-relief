@@ -514,5 +514,679 @@
    "evaluate_further": true,
    "caveat": "val also chose the best epoch, so this val AP50 is optimistic (as for head-only)"
   }
+ },
+ "calibration": {
+  "method": "crc-frame",
+  "found": "IoU >= 0.3, any kept box",
+  "box_coverage": 0.9,
+  "nms_tau": 0.3,
+  "targets": [
+   0.7,
+   0.8,
+   0.9,
+   0.95
+  ],
+  "lora": {
+   "no_nms": {
+    "0.70": {
+     "lambda": 0.6211,
+     "box_margin": 0.1938,
+     "box_calib_pairs": 490,
+     "frame_recall": 0.6867,
+     "recall": 0.6814,
+     "precision": 1.0,
+     "fp_per_tile": 0.0,
+     "frame_recall_centre": 0.6867,
+     "frame_recall_iou50": 0.6774,
+     "box_coverage": 0.9167,
+     "box_area_ratio": 1.837,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.6656,
+       "recall": 0.6609
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.5767,
+       "recall": 0.5652
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.6806,
+       "recall": 0.6591
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.8329,
+       "recall": 0.8279
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.639,
+       "recall": 0.6289
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 0.7105,
+       "recall": 0.7011
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.625,
+       0.7603
+      ],
+      "precision": [
+       1.0,
+       1.0
+      ],
+      "fp_per_tile": [
+       0.0,
+       0.0
+      ],
+      "box_coverage": [
+       0.8925,
+       0.9402
+      ]
+     }
+    },
+    "0.80": {
+     "lambda": 0.4936,
+     "box_margin": 0.2354,
+     "box_calib_pairs": 570,
+     "frame_recall": 0.7735,
+     "recall": 0.7709,
+     "precision": 0.9954,
+     "fp_per_tile": 0.0054,
+     "frame_recall_centre": 0.7743,
+     "frame_recall_iou50": 0.7599,
+     "box_coverage": 0.9372,
+     "box_area_ratio": 2.047,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.7406,
+       "recall": 0.7391
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.6595,
+       "recall": 0.646
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.7583,
+       "recall": 0.7273
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.9081,
+       "recall": 0.907
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.7641,
+       "recall": 0.7577
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 0.7868,
+       "recall": 0.7816
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.7109,
+       0.8362
+      ],
+      "precision": [
+       0.9919,
+       0.9987
+      ],
+      "fp_per_tile": [
+       0.0017,
+       0.0091
+      ],
+      "box_coverage": [
+       0.9139,
+       0.9581
+      ]
+     }
+    },
+    "0.90": {
+     "lambda": 0.3549,
+     "box_margin": 0.2716,
+     "box_calib_pairs": 653,
+     "frame_recall": 0.8904,
+     "recall": 0.8872,
+     "precision": 0.9654,
+     "fp_per_tile": 0.0488,
+     "frame_recall_centre": 0.8935,
+     "frame_recall_iou50": 0.8619,
+     "box_coverage": 0.9336,
+     "box_area_ratio": 2.224,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.8367,
+       "recall": 0.8348
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.7805,
+       "recall": 0.7702
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.8806,
+       "recall": 0.8523
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.9692,
+       "recall": 0.9674
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.9004,
+       "recall": 0.8969
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 0.9895,
+       "recall": 0.9885
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.8337,
+       0.9444
+      ],
+      "precision": [
+       0.9549,
+       0.9748
+      ],
+      "fp_per_tile": [
+       0.0337,
+       0.0604
+      ],
+      "box_coverage": [
+       0.9005,
+       0.9554
+      ]
+     }
+    },
+    "0.95": {
+     "lambda": 0.2058,
+     "box_margin": 0.3014,
+     "box_calib_pairs": 702,
+     "frame_recall": 0.9551,
+     "recall": 0.9512,
+     "precision": 0.7399,
+     "fp_per_tile": 0.5136,
+     "frame_recall_centre": 0.9574,
+     "frame_recall_iou50": 0.9296,
+     "box_coverage": 0.9344,
+     "box_area_ratio": 2.38,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.9439,
+       "recall": 0.9391
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.8901,
+       "recall": 0.882
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.9472,
+       "recall": 0.9318
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.9787,
+       "recall": 0.9767
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.9752,
+       "recall": 0.9742
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 1.0,
+       "recall": 1.0
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.926,
+       0.9782
+      ],
+      "precision": [
+       0.6776,
+       0.8084
+      ],
+      "fp_per_tile": [
+       0.3526,
+       0.6602
+      ],
+      "box_coverage": [
+       0.9003,
+       0.9543
+      ]
+     }
+    }
+   },
+   "nms0.3": {
+    "0.70": {
+     "lambda": 0.6211,
+     "box_margin": 0.1938,
+     "box_calib_pairs": 490,
+     "frame_recall": 0.6867,
+     "recall": 0.6814,
+     "precision": 1.0,
+     "fp_per_tile": 0.0,
+     "frame_recall_centre": 0.6867,
+     "frame_recall_iou50": 0.6774,
+     "box_coverage": 0.9167,
+     "box_area_ratio": 1.837,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.6656,
+       "recall": 0.6609
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.5767,
+       "recall": 0.5652
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.6806,
+       "recall": 0.6591
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.8329,
+       "recall": 0.8279
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.639,
+       "recall": 0.6289
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 0.7105,
+       "recall": 0.7011
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.6252,
+       0.7581
+      ],
+      "precision": [
+       1.0,
+       1.0
+      ],
+      "fp_per_tile": [
+       0.0,
+       0.0
+      ],
+      "box_coverage": [
+       0.8918,
+       0.9398
+      ]
+     }
+    },
+    "0.80": {
+     "lambda": 0.493,
+     "box_margin": 0.2354,
+     "box_calib_pairs": 570,
+     "frame_recall": 0.7735,
+     "recall": 0.7709,
+     "precision": 0.9954,
+     "fp_per_tile": 0.0054,
+     "frame_recall_centre": 0.7743,
+     "frame_recall_iou50": 0.7589,
+     "box_coverage": 0.9372,
+     "box_area_ratio": 2.047,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.7406,
+       "recall": 0.7391
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.6595,
+       "recall": 0.646
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.7583,
+       "recall": 0.7273
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.9081,
+       "recall": 0.907
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.7641,
+       "recall": 0.7577
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 0.7868,
+       "recall": 0.7816
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.7154,
+       0.8353
+      ],
+      "precision": [
+       0.9913,
+       0.9987
+      ],
+      "fp_per_tile": [
+       0.0017,
+       0.0094
+      ],
+      "box_coverage": [
+       0.9138,
+       0.9584
+      ]
+     }
+    },
+    "0.90": {
+     "lambda": 0.3522,
+     "box_margin": 0.2716,
+     "box_calib_pairs": 653,
+     "frame_recall": 0.8925,
+     "recall": 0.8884,
+     "precision": 0.9818,
+     "fp_per_tile": 0.0253,
+     "frame_recall_centre": 0.8956,
+     "frame_recall_iou50": 0.8614,
+     "box_coverage": 0.9324,
+     "box_area_ratio": 2.223,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.8478,
+       "recall": 0.8435
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.7745,
+       "recall": 0.764
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.8806,
+       "recall": 0.8523
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.9692,
+       "recall": 0.9674
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.9004,
+       "recall": 0.8969
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 1.0,
+       "recall": 1.0
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.8393,
+       0.9467
+      ],
+      "precision": [
+       0.969,
+       0.9924
+      ],
+      "fp_per_tile": [
+       0.0102,
+       0.0386
+      ],
+      "box_coverage": [
+       0.9028,
+       0.9526
+      ]
+     }
+    },
+    "0.95": {
+     "lambda": 0.1966,
+     "box_margin": 0.3157,
+     "box_calib_pairs": 700,
+     "frame_recall": 0.9554,
+     "recall": 0.9523,
+     "precision": 0.8652,
+     "fp_per_tile": 0.2278,
+     "frame_recall_centre": 0.9585,
+     "frame_recall_iou50": 0.9159,
+     "box_coverage": 0.9419,
+     "box_area_ratio": 2.458,
+     "per_block": {
+      "561-600": {
+       "people": 115,
+       "frames": 30,
+       "frame_recall": 0.9506,
+       "recall": 0.9478
+      },
+      "801-840": {
+       "people": 161,
+       "frames": 28,
+       "frame_recall": 0.8901,
+       "recall": 0.882
+      },
+      "1721-1760": {
+       "people": 88,
+       "frames": 30,
+       "frame_recall": 0.9361,
+       "recall": 0.9205
+      },
+      "1801-1840": {
+       "people": 215,
+       "frames": 35,
+       "frame_recall": 0.9787,
+       "recall": 0.9767
+      },
+      "1841-1880": {
+       "people": 194,
+       "frames": 35,
+       "frame_recall": 0.981,
+       "recall": 0.9794
+      },
+      "2081-2120": {
+       "people": 87,
+       "frames": 19,
+       "frame_recall": 1.0,
+       "recall": 1.0
+      }
+     },
+     "counts": {
+      "people": 860,
+      "frames": 177,
+      "tiles": 553,
+      "blocks": 6
+     },
+     "ranges": {
+      "frame_recall": [
+       0.9253,
+       0.9794
+      ],
+      "precision": [
+       0.7949,
+       0.9163
+      ],
+      "fp_per_tile": [
+       0.1286,
+       0.3386
+      ],
+      "box_coverage": [
+       0.9124,
+       0.9612
+      ]
+     }
+    }
+   }
+  }
+ },
+ "forgetting": {
+  "heridal": {
+   "tiles": 300,
+   "floor": 0.05,
+   "lora": {
+    "AP50": 0.8918,
+    "AP50:95": 0.5303,
+    "AP_small": 0.5161
+   },
+   "lora_pr_at_0.3": {
+    "precision": 0.6710239651416122,
+    "recall": 0.913946587537092,
+    "tp": 308,
+    "fp": 151,
+    "fn": 29
+   },
+   "ft_stored": {
+    "AP50": 0.8792,
+    "AP50:95": 0.5315,
+    "AP_small": 0.3582
+   },
+   "zs_stored": {
+    "AP50": 0.8716,
+    "AP50:95": 0.5196,
+    "AP_small": 0.284
+   },
+   "same_tiles_as_head_only": true
+  },
+  "visdrone": {
+   "tiles": 300,
+   "floor": 0.05,
+   "lora": {
+    "AP50": 0.4919,
+    "AP50:95": 0.1954,
+    "AP_small": 0.1701
+   },
+   "lora_pr_at_0.3": {
+    "precision": 0.6961889425657541,
+    "recall": 0.3936267071320182,
+    "tp": 1297,
+    "fp": 566,
+    "fn": 1998
+   },
+   "ft_stored": {
+    "AP50": 0.4568,
+    "AP50:95": 0.1847,
+    "AP_small": 0.1621
+   },
+   "zs_stored": {
+    "AP50": 0.5418,
+    "AP50:95": 0.2366,
+    "AP_small": 0.2098
+   },
+   "same_tiles_as_head_only": true
+  }
  }
 }
