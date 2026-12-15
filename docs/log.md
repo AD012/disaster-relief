@@ -494,7 +494,8 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 ## 2026-12-15: LoRA + head run: provenance
 
 - **Cancelled first submission:** job 4301693 was cancelled because a typo produced a wrong config path (`configs/p5_lora.yamlsqueue`). No training ran.
-- **Real training job:** the job ID, elapsed time, node and restarts will be added from `sacct`.
+- **Training job 4303692:** elapsed time, node and restarts from `sacct`: *pending*.
+- **Job 4301631** (FAILED in the same period): what it was, from `sacct`: *pending*.
 - **Checksums verified:** all 14 files in `runs/p5_lora/` match the cluster's list (`shasum -a 256 -c`, paths relative to `runs/p5_lora`): same 14 paths, same hashes.
   - The list is kept for provenance as `results/p5_lora.sha256`. It is git-ignored like the rest of `results/`, so it needs `git add -f`.
 
@@ -529,3 +530,52 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
   - The first LoRA val cache was made from an uncommitted tree (`dirty: true`). After the code was committed (`bd4d00d`), it was re-run from the clean tree: `run.json` records `dirty: false` at `bd4d00d`, and the cache is byte-identical to the first one.
   - Re-scored val AP50 is unchanged at 0.9198, and `p5_lora_summary.json` did not change. Same checkpoint (`export/best`, epoch 9); no other epoch was scored.
   - **Val is optimistic:** val also selected the epoch (early stopping and best export), so the val numbers above favour LoRA, as they did head-only. Test is the unbiased comparison.
+
+## 2026-12-15: LoRA + head: calib, forgetting check and test (scored once)
+
+- **Caches:** calib, HERIDAL and VisDrone were cached from the clean tree at `22ba56d`, and test from the clean tree at `8398523`.
+  - All five LoRA caches (val, calib, test, HERIDAL, VisDrone) used the same adapter (`runs/p5_lora/export/best`, epoch 9, sha256 `ec631513…`).
+  - Test was cached once and scored once (`p5_lora_eval.py --stage test --confirm-test-once`).
+  - The freeze and the "test used" mark were written before any test detection was read. No re-runs and no tuning on test.
+- **Box margin:** recalibrated on calib for each target, exactly as for head-only. `crc_point` re-derives it from each model's own calib matches.
+- **Calib λ** (crc-frame on calib):
+
+| NMS | Target | Zero-shot | Head-only | LoRA | LoRA margin |
+|---|---|---|---|---|---|
+| none | 0.90 | 0.2503 | 0.3428 | 0.3549 | 0.272 |
+| none | 0.95 | 0.1392 | 0.2272 | 0.2058 | 0.301 |
+| 0.3 | 0.90 | 0.2503 | 0.3409 | 0.3522 | 0.272 |
+| 0.3 | 0.95 | 0.1293 | 0.2245 | 0.1966 | 0.316 |
+
+- **Test, main comparison: LoRA vs head-only** (paired block bootstrap, 2000 resamples, same draws):
+  - AP50 0.8227 vs 0.8169: +0.0058 [−0.0131, +0.0227], share > 0 = 0.70.
+  - AP50:95 +0.0057 [−0.0086, +0.0207], 0.77.
+  - **The val gain (+0.018) does not show clearly on test:** the AP difference is small and its interval spans 0.
+  - At score 0.3 (IoU ≥ 0.3), recall is 0.853 vs 0.832, +0.021 [0.002, 0.033], share > 0 = 0.98. Precision is 0.834 vs 0.851, interval [−0.050, +0.025], share > 0 = 0.19.
+- **Test vs zero-shot:** AP50 +0.0697 [0.0339, 0.0977], AP50:95 +0.0461 [0.0263, 0.0659], both share > 0 = 1.00.
+- **Operating points on test** (each model at its own calib λ):
+
+| NMS | Target | Frame recall: ZS / head / LoRA | False boxes per tile: ZS / head / LoRA |
+|---|---|---|---|
+| none | 0.90 | 0.861 / 0.828 / 0.824 | 0.456 / 0.084 / 0.097 |
+| none | 0.95 | 0.921 / 0.926 / 0.921 | 2.110 / 0.551 / 0.583 |
+| 0.3 | 0.90 | 0.856 / 0.827 / 0.829 | 0.219 / 0.050 / 0.065 |
+| 0.3 | 0.95 | 0.918 / 0.919 / 0.922 | 1.080 / 0.204 / 0.236 |
+
+- **People found out of 619** (no NMS; any box IoU ≥ 0.3 / one-to-one):
+
+| Target | Zero-shot | Head-only | LoRA |
+|---|---|---|---|
+| 0.90 | 509 / 505 | 490 / 482 | 493 / 485 |
+| 0.95 | 558 / 556 | 556 / 553 | 558 / 556 |
+
+- **Forgetting check,** with paired tile-level bootstrap (2000 resamples, seed 0, same tile draws for all models; computed from the existing caches by a scratch script, no new detections):
+
+| Set | AP50 ZS / head / LoRA | LoRA − ZS | LoRA − head |
+|---|---|---|---|
+| HERIDAL | 0.872 / 0.879 / 0.892 | +0.020 [0.004, 0.036] | +0.013 [−0.002, 0.027] |
+| VisDrone | 0.542 / 0.457 / 0.492 | −0.050 [−0.066, −0.037] | +0.035 [0.023, 0.046] |
+
+  - AP50:95 differences: HERIDAL +0.011 [−0.003, 0.024] vs ZS and −0.001 [−0.013, 0.011] vs head; VisDrone −0.041 [−0.048, −0.034] vs ZS and +0.011 [0.007, 0.016] vs head.
+  - **Caveat:** tiles are resampled independently. Tiles from the same source image or sequence are correlated (VisDrone: 300 tiles from 53 sequences), so these ranges are likely too narrow.
+- **Val is optimistic:** val selected the epoch (early stopping, best export), so the val numbers favour LoRA. Test is the unbiased comparison.
