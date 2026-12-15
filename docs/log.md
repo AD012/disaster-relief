@@ -503,7 +503,8 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 - **Run:** job 4303692 on CUDA, bf16, commit `f82d3bd` (the pre-registration commit, clean tree).
   - The config hash matches `configs/p5_lora.yaml` at that commit, and the export `meta.json` hash matches the run.
   - 0 resumes.
-- **Training:** 14 epochs of 30. Early stopping fired after epoch 14, with no gain > 0.002 over epoch 9 for 5 epochs.
+- **Training:** 15 epochs ran, 0–14 (epoch 0 is the untrained-model evaluation, then 14 training epochs; the limit was 30). Early stopping fired after epoch 14, with no gain > 0.002 over epoch 9 for 5 epochs.
+  - *Corrected 2026-12-15: first written as "14 epochs".* `p5_lora_summary.json` `epochs_run` = 14 counts training epochs, the same definition as head-only's `epochs_run`.
   - Median 571 s per epoch (about 9.5 min). Epoch 0 (untrained model): val AP50 0.8581.
   - Best epoch 9: internal val AP50 0.9188.
   - Epochs 10, 12 and 14 scored 0.9195, 0.9204 and 0.9193 internally, but none beat 0.9188 by more than `min_delta` (0.002).
@@ -523,6 +524,8 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
   - vs zero-shot: AP50 +0.0631 [0.0296, 0.0929], 1.00; AP50:95 +0.0379 [0.0193, 0.0589], 1.00.
 - **Gate result:** LoRA val AP50 0.9198 is above head-only's stored 0.9017, so it **passes as an improvement**. It is also ≥ 0.857, so it is evaluated further.
   - Caveat, as for head-only: val also chose the best epoch, so this val AP50 is optimistic.
-- **Not yet done:** calib, forgetting check and test are waiting for confirmation.
+- **Gate accepted** on 2026-12-15. Calib, forgetting check and test follow (Step 2).
 - **Code change:** `src/p5_detect.py` now accepts a LoRA export directory (hashed file by file) and checks unexpected head keys inside it. Head-only behaviour is unchanged.
-  - The LoRA val cache's `run.json` records `dirty: true` with the code hashes; they will be checked against the commit.
+  - The first LoRA val cache was made from an uncommitted tree (`dirty: true`). After the code was committed (`bd4d00d`), it was re-run from the clean tree: `run.json` records `dirty: false` at `bd4d00d`, and the cache is byte-identical to the first one.
+  - Re-scored val AP50 is unchanged at 0.9198, and `p5_lora_summary.json` did not change. Same checkpoint (`export/best`, epoch 9); no other epoch was scored.
+  - **Val is optimistic:** val also selected the epoch (early stopping and best export), so the val numbers above favour LoRA, as they did head-only. Test is the unbiased comparison.
