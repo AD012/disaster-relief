@@ -607,3 +607,51 @@ Decisions and their reasons, newest last. Results tables live in `docs/results-*
 - **`results/figures/p5-recall-vs-fp.png`:** regenerated with LoRA val/test curves (dotted) and markers (triangles). LoRA curves are in the new `results/metrics/p5_lora_curves.json`. `p5_head_curves.json` was not rewritten (unchanged curves).
 - **README, `docs/HPC.md`, `slurm/train.sbatch`:** "not run" notes updated, LoRA results added, and trainable parameters given (head-only 329,476; LoRA + head 796,420).
 - **Still pending:** `sacct` for jobs 4303692 and 4301631.
+
+## 2026-12-16: LoRA + head example sheets (descriptive reuse of the single test scoring)
+
+- **Script:** `src/p5_lora_examples.py` (all five sheets; `--sheet N` for one).
+  - Uses saved detections only: no detector run, no re-scoring, nothing written to `results/metrics/` (checksums of every metrics JSON compared before and after), `test_used` untouched.
+  - Caches: LoRA `results/p5-lora-test-f001` and `-visdrone` (adapter sha256 `ec631513…`, asserted against `frozen`); head-only `p5-head-test-f001` and `-visdrone`; zero-shot `baseline-test`.
+- **Thresholds:** the stored crc-frame lambdas for the variant drawn.
+  - LoRA 0.90 / 0.95 no NMS: 0.3549 / 0.2058; 0.95 with NMS 0.3: 0.1966.
+  - Head-only 0.95 no NMS: 0.2272.
+  - Zero-shot 0.95 with NMS 0.3: **0.1293** (its stored NMS-0.3 value; 0.1392 is the no-NMS value).
+- **Counting:**
+  - SARD: found = any kept box with IoU ≥ 0.3; false box = one-to-one IoU ≥ 0.3 false positive. Totals asserted against the summary's `found_any_box` counts.
+  - VisDrone: score 0.3, one-to-one IoU ≥ 0.5. Totals asserted against the stored forgetting tp/fp.
+- **Frames chosen by rule** (each rule is printed in the sheet's caption; ties: larger median person size, then frame/tile number):
+
+| Sheet | Frame / tile | Block / sequence | Model A: found / false / missed | Model B: found / false / missed |
+|---|---|---|---|---|
+| 1 `p5-lora-95-vs-90.jpg` (LoRA 0.90 → 0.95) | gss513 | 481-520 | 3 / 1 / 4 | 6 / 7 / 1 |
+| | gss1579 | 1561-1600 | 2 / 0 / 3 | 4 / 6 / 1 |
+| | gss222 | 201-240 | 1 / 0 / 3 | 3 / 1 / 1 |
+| | gss1700 | 1681-1720 | 1 / 0 / 2 | 3 / 1 / 0 |
+| 2 `p5-lora-vs-zs-95.jpg` (zero-shot → LoRA, NMS 0.3) | gss220 | 201-240 | 3 / 9 / 2 | 3 / 1 / 2 |
+| | gss1699 | 1681-1720 | 4 / 11 / 1 | 5 / 3 / 0 |
+| | gss1332 | 1321-1360 | 2 / 8 / 0 | 2 / 1 / 0 |
+| | gss1591 | 1561-1600 | 2 / 6 / 0 | 2 / 0 / 0 |
+| 3 `p5-lora-vs-head-95.jpg` (head-only → LoRA) | gss1708 (LoRA finds more) | 1681-1720 | 2 / 0 / 1 | 3 / 1 / 0 |
+| | gss222 (LoRA finds more) | 201-240 | 2 / 0 / 2 | 3 / 1 / 1 |
+| | gss493 (head-only finds more) | 481-520 | 2 / 3 / 0 | 1 / 4 / 1 |
+| | gss1711 (head-only finds more) | 1681-1720 | 2 / 1 / 0 | 1 / 1 / 1 |
+| 4 `p5-lora-95-misses.jpg` (LoRA 0.95) | gss512 | 481-520 | 3 / 7 / 3 | |
+| | gss1575 | 1561-1600 | 1 / 0 / 2 | |
+| | gss219 | 201-240 | 2 / 1 / 2 | |
+| | gss1716 | 1681-1720 | 2 / 0 / 2 | |
+| 5 `p5-lora-visdrone.jpg` (head-only → LoRA, score 0.3) | tile 26 | 0000086 | 18 / 0 / 92 | 33 / 2 / 77 |
+| | tile 8 | 0000022 | 12 / 3 / 12 | 20 / 4 / 4 |
+| | tile 46 | 0000163 | 6 / 3 / 20 | 14 / 3 / 12 |
+| | tile 189 | 0000291 | 9 / 0 / 38 | 15 / 5 / 32 |
+
+- **Sheet 1:** extra people found at 0.95 vs 0.90 by block: 481-520 +22, 201-240 +14, 1561-1600 +11, 1321-1360 +8, 1681-1720 +8, 281-320 +2 (total +65 = 558 − 493).
+- **Sheet 2, all test tiles (NMS 0.3, 0.95 targets):** found 554 vs 557 of 619, false boxes 582 vs 127 (zero-shot vs LoRA).
+- **Sheet 3, all 210 test frames (0.95 targets, no NMS):**
+  - LoRA vs head-only on (found, false boxes): better 50, same 96, worse 56, mixed 8.
+  - On found people only: same 193, LoRA more 9, LoRA fewer 7, one frame swaps one person each way. 10 people are found only by LoRA and 8 only by head-only (558 vs 556).
+  - No frame differs by more than one person, so the sheet-3 picks are decided by the tie-breaks.
+- **Sheet 4, all 61 people LoRA misses at 0.95:**
+  - Median box 30 × 46 px (median shorter side 25 px).
+  - Best LoRA score at IoU ≥ 0.3 (any cached box, floor 0.01): 26 near misses at 0.10–0.206; 35 below 0.10, of which 8 have no box ≥ 0.01.
+- **Sheet 5:** on all 300 VisDrone tiles, head-only finds 1113 people (488 false boxes) and LoRA 1297 (566).
