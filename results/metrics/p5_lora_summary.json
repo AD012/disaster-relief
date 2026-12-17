@@ -2384,9 +2384,9 @@
   },
   "supersedes": "tile-level intervals in docs/log.md (2026-12-15)",
   "git": {
-   "commit": "16a6d8b75bd9ad32d156f41bfc7f6cb1f965faf6",
+   "commit": "6deaa879fc7d77e7b1e0491ae29fde3c5460e4ff",
    "branch": "main",
-   "dirty": true
+   "dirty": false
   },
   "heridal": {
    "main_grouping": "location",
